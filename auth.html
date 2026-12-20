@@ -1,0 +1,441 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<!--session-->
+<title>AHYUN 회원센터</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f8f9;color:#182823;font:15px/1.55 system-ui,sans-serif;word-break:keep-all}
+header,article{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{padding:18px 6%;background:white;border-bottom:1px solid #e4e9e7}
+strong{font:1000 24px Arial;letter-spacing:-1px;color:#00a94c}
+small,p,footer{color:#60716c;font-size:14px}
+main{width:min(452px,92%);margin:clamp(32px,10vh,120px) auto}
+section{background:white;border:1px solid #dee6e2;border-radius:20px;padding:clamp(20px,5vw,36px);box-shadow:0 10px 36px #14352508}
+h1{overflow-wrap:anywhere;margin:0;font-size:26px;letter-spacing:-1px}
+h2{font-size:18px;margin:28px 0 10px}
+label{display:block;font-weight:600;margin:18px 0}
+input,select,button{font:inherit;border-radius:10px;border:1px solid #cedad5;background:white;color:inherit;padding:9px 14px}
+select,input{width:100%;margin-top:6px;padding:14px;font-weight:400}
+select:focus,input:focus{outline:2px solid #03c75a}
+button{cursor:pointer;font-weight:650;flex-shrink:0}
+button:hover{background:#eff9f4}
+form > button{width:100%;padding:14px;background:#008943;color:white;font-size:17px;border:none;margin-top:6px}
+form > button:hover{background:#007439}
+.secret,.identity{position:relative;margin:18px 0}
+.secret label,.identity label{margin:0}
+.secret input{padding-right:49px}
+.secret button,.identity button{position:absolute;right:5px;bottom:5px;height:43px;color:#47675a;border:0}
+.secret button{width:43px;padding:10px;display:grid;place-items:center;background:transparent}
+.secret svg{width:22px;height:22px}
+.secret input[type=password]+button path.slash{display:none}
+.identity input{padding-right:96px}
+.identity button{background:#eaf9f0;color:#006d38;font-size:14px}
+#availability{display:block;color:#00793c}
+#availability[data-error=true]{color:#b22c26}
+nav,footer{text-align:center;margin-top:20px}
+nav button{border:none;color:#00793c}
+article{flex-wrap:wrap;padding:12px 0;border-top:1px solid #edf0ef;overflow-wrap:anywhere}
+#msg{color:#b22c26;margin-top:12px}
+#msg:empty{display:none}
+details{margin:12px 0;overflow-wrap:anywhere;min-width:0}summary{cursor:pointer;color:#00793c}details p{white-space:pre-line}
+select{-webkit-appearance:none;appearance:none;padding-right:38px;background:linear-gradient(45deg,transparent 50%,#47675a 50%) right 20px center/6px 6px no-repeat,linear-gradient(135deg,#47675a 50%,transparent 50%) right 14px center/6px 6px no-repeat white}
+select,input{min-height:54px;min-width:0}
+button{max-width:100%;overflow-wrap:anywhere}
+header{flex-wrap:wrap}
+@media(max-width:360px){
+  section{padding:16px}
+  .secret input::placeholder{font-size:13px}
+}
+[hidden]{display:none!important}
+#found{display:block;margin-bottom:10px}
+#welcome{position:fixed;z-index:1000;bottom:clamp(20px,6vh,60px);left:50%;transform:translateX(-50%);border-radius:24px;background:#08694c;color:white;padding:12px 22px;box-shadow:0 5px 20px #14362630;white-space:nowrap;font:700 16px/1.5 system-ui,sans-serif;pointer-events:none}
+#welcome:empty{display:none}
+</style>
+</head>
+<body>
+<div id="welcome" role="status" aria-live="polite"></div>
+<header><a href="index.html" style="text-decoration:none"><strong>AHYUN</strong> 홈</a><small>회원센터 · 로컬 데모</small></header>
+<main><section><div id="panel"></div><div id="msg" role="status"></div></section>
+<p style="text-align:center"><a href="index.html#login">기존 서버 계정 로그인</a></p><footer>데모 회원 정보는 새로고침하면 사라집니다.<br>테스트용 아이디와 비밀번호를 사용하세요.</footer></main>
+<script>
+'use strict'
+const panel=document.querySelector('#panel'), msg=document.querySelector('#msg')
+const query=new URLSearchParams(location.search)
+const destination=query.get('next')
+const session=document.querySelector('meta[name=session]')?.content
+const passwordRule=/^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9])[!-~]{9,24}$/
+async function api(body){
+  if(!session)throw Error('Ahyun.command로 회원센터를 실행하세요.')
+  const response=await fetch('/auth/center',{method:'POST',headers:{'Content-Type':'application/json','X-Session':session},body:JSON.stringify(body)})
+  if(response.status===403)throw Error('접근 권한이 없습니다. 다시 로그인하세요.')
+  if(!response.ok)throw Error('회원센터를 다시 열어 주세요.')
+  const result=await response.json()
+  if(result.error)throw Error(result.error)
+  return result
+}
+function recovery(mode){
+  const idOnly=mode==='id'
+  msg.textContent=''
+  panel.innerHTML='<h1>'+(idOnly?'ID 찾기':'비밀번호 찾기')+'</h1><p>가입할 때 등록한 이메일로 인증하세요.</p><form><label>이메일<input name="email" type="email" required maxlength="254"></label><button>인증번호 받기</button></form>'
+  panel.append(button('로그인으로 돌아가기',()=>screen()))
+  const form=panel.querySelector('form')
+  let email
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    const submit=form.querySelector('button')
+    if(submit.disabled)return
+    submit.disabled=true
+    try{
+      if(!email){
+        const address=form.elements.email.value.trim()
+        await api({action:'send',email:address})
+        email=address
+        form.innerHTML='<label>이메일 인증번호<input name="code" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{8}" required></label><button>인증번호 확인</button>'
+        if(form.isConnected)msg.textContent='등록된 주소로 발송한 8자리 번호를 10분 안에 입력하세요.'
+        return
+      }
+      const {proof,ids}=await api({action:'verify',purpose:mode,email,code:form.elements.code.value})
+      if(!form.isConnected)return
+      msg.textContent=''
+      if(idOnly){
+        form.replaceChildren()
+        for(const id of ids){
+          const line=document.createElement('p')
+          line.textContent='등록 아이디 · '+id
+          form.append(line)
+        }
+        return
+      }
+      form.innerHTML='<label>등록 아이디<select name="account"></select></label>'+field('새 비밀번호','pw')+field('비밀번호 확인','repeat')+'<button>비밀번호 재설정</button>'
+      for(const id of ids)form.elements.account.add(new Option(id,id))
+      bindVisibility(form)
+      const expires=Date.now()+600000
+      form.onsubmit=async event=>{
+        event.preventDefault()
+        const {account,pw,repeat}=Object.fromEntries(new FormData(form))
+        if(!passwordRule.test(pw)||pw.toLowerCase()===account)return msg.textContent='영문, 숫자, 특수문자를 포함해 공백 없이 9~24자로 입력하세요.'
+        if(pw!==repeat)return msg.textContent='비밀번호 확인이 일치하지 않습니다.'
+        const reset=form.querySelector(':scope > button')
+        reset.disabled=true
+        try{
+          if(Date.now()>expires)return screen('login','다시 이메일 인증을 진행하세요.')
+          await api({action:'reset',id:account,password:pw,proof})
+          screen('login','새 비밀번호로 로그인하세요.')
+        }catch(e){msg.textContent=e.message}
+        finally{reset.disabled=false}
+      }
+    }catch(e){if(form.isConnected)msg.textContent=e.message}
+    finally{submit.disabled=false}
+  }
+}
+function bindVisibility(form){
+  for(const toggle of form.querySelectorAll('.secret button')){
+    const input=form.elements.namedItem(toggle.getAttribute('aria-controls'))
+    toggle.onclick=()=>{
+      const reveal=input.type==='password'
+      input.type=reveal?'text':'password'
+      toggle.title=reveal?'숨기기':'보기'
+      toggle.setAttribute('aria-label',input.labels[0].textContent+' '+toggle.title)
+    }
+  }
+}
+let me=null, timer
+const demo={users:[]}
+try{
+  const key='ahyun.demo.v1'
+  const previous=JSON.parse(localStorage.getItem(key))
+  if(previous && Array.isArray(previous.users)){
+    localStorage.setItem(key,JSON.stringify({users:previous.users.map(({id,salt,digest,admin,pending,blocked,held,withdraw})=>
+      ({id,salt,digest,admin,pending,blocked,held,withdraw}))}))
+  }
+}catch{}
+function read(){return session?{users:[]}:demo}
+async function hash(password,salt){
+  const encoder=new TextEncoder()
+  const secret=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits'])
+  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:encoder.encode(salt)},secret,256)
+  return btoa(String.fromCharCode(...new Uint8Array(bits)))
+}
+function field(label,name,kind='new-password'){
+  const attrs=kind==='username'?'placeholder="아이디"':
+    kind==='current-password'?'type="password" maxlength="128"':
+    'type="password" minlength="9" placeholder="영문 + 숫자 + 특수문자 9~24자"'
+  if(kind!=='username')return `<div class="secret">
+    <label for="${name}">${label}</label>
+    <input required id="${name}" name="${name}" autocomplete="${kind}" ${attrs}>
+    <button type="button" aria-controls="${name}" aria-label="${label} 보기" title="보기">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+        <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.3"/>
+        <path class="slash" d="M3 3L21 21"/>
+      </svg>
+    </button>
+  </div>`
+  return `<label>${label}<input required name="${name}" autocomplete="${kind}" ${attrs}></label>`
+}
+function screen(mode='login',notice=''){
+  const initial=read()
+  if(!initial)return
+  msg.textContent=notice
+  const join=mode==='join', change=mode==='change'
+  const title=join?'회원가입':change?'비밀번호 변경':'로그인'
+  panel.innerHTML='<h1>'+title+'</h1><p></p><form>'+
+    (join?`<div class="identity">${field('아이디','uid','username')}<button type="button" id="checkId">중복 확인</button></div>
+      <small role="status" id="availability"></small>`:change?'':field('아이디','uid','username'))+
+    (join?'':field(change?'현재 비밀번호':'비밀번호','current','current-password'))+
+    (mode==='login'?'':field(change?'새 비밀번호':'비밀번호','pw')+field('비밀번호 확인','repeat'))+
+    (join?`
+      <label>이름<input required name="fullName" autocomplete="name" maxlength="60" placeholder="홍길동"></label>
+      <label>이메일 주소<input required type="email" name="email" autocomplete="email" maxlength="254" placeholder="member@example.com"></label>
+      <small>입력한 정보는 서버에 저장되며 관리자가 조회할 수 있습니다. 가상 정보만 입력하세요.</small>`:'')+
+    '<button>'+title+'</button></form><nav><button>'+(join?'로그인으로 돌아가기':change?'취소':'회원가입')+'</button></nav>'
+  panel.querySelector('p').textContent=change?'변경 후 다시 로그인해 주세요.':join?'아이디는 영문과 숫자를 모두 포함해 8자 이상 입력하세요. 가입 승인 후 로그인할 수 있습니다.':'아현 회원 계정으로 로그인하세요.'
+  panel.querySelector('nav button').onclick=()=>change?home():screen(join?'login':'join')
+  const form=panel.querySelector('form')
+  if(mode==='login'){
+    panel.querySelector('nav').append(button('ID 찾기',()=>recovery('id')),button('비밀번호 찾기',()=>recovery('password')))
+    form.elements.uid.addEventListener('input',()=>{msg.textContent=''})
+  }
+  async function checkIdentity(){
+    const uid=form.elements.uid.value
+    const result=form.querySelector('#availability')
+    const invalid=!/^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{8,}$/.test(uid)
+    const db=read()
+    if(!db)return false
+    let duplicate=db.users.some(u=>u.id===uid.toLowerCase())
+    if(session && !invalid){
+      try{duplicate=!(await api({action:'availability',id:uid.toLowerCase()})).available}
+      catch(e){msg.textContent=e.message;return false}
+      if(!form.isConnected || uid!==form.elements.uid.value)return false
+    }
+    result.dataset.error=String(invalid || duplicate)
+    result.textContent=invalid?'아이디는 영문과 숫자만 사용해 두 종류 모두 포함한 8자 이상이어야 합니다.':
+      duplicate?'이미 등록된 아이디입니다.':'사용 가능한 아이디입니다.'
+    if(invalid || duplicate)form.elements.uid.focus()
+    return !invalid && !duplicate
+  }
+  if(join){
+    form.querySelector('#checkId').onclick=checkIdentity
+    form.elements.uid.oninput=()=>{form.querySelector('#availability').textContent=''}
+  }
+  bindVisibility(form)
+  form.onsubmit=async e=>{
+    e.preventDefault()
+    msg.textContent=''
+    const {uid,current,pw,repeat,fullName,email}=Object.fromEntries(new FormData(form))
+    const id=change?me:uid.trim().toLowerCase()
+    const db=read()
+    if(!db)return
+    if(!crypto.subtle || !crypto.randomUUID)return msg.textContent='최신 브라우저에서 HTTPS 또는 localhost로 접속하세요.'
+    const user=db.users.find(u=>u.id===id)
+    if(join && !await checkIdentity())return
+    if(pw && pw.toLowerCase()===id)return msg.textContent='아이디와 다른 비밀번호를 사용하세요.'
+    if((join || change) && !passwordRule.test(pw))
+      return msg.textContent='비밀번호는 영문, 숫자, 특수문자를 모두 포함한 9~24자여야 합니다. 공백 없이 영문 키보드로 입력하세요.'
+    if(join && !fullName.trim())return msg.textContent='이름을 입력하세요.'
+    if(pw!==repeat)return msg.textContent='비밀번호 확인이 일치하지 않습니다.'
+    form.querySelector(':scope > button').disabled=true
+    try{
+      const valid=session || join || (user && !user.blocked && !user.pending && await hash(current,user.salt)===user.digest)
+      if(change && valid && current===pw && form.isConnected)
+        return msg.textContent='현재 비밀번호와 다른 새 비밀번호를 입력하세요.'
+      const salt=crypto.randomUUID(), digest=!session && valid && pw?await hash(pw,salt):null
+      if(!form.isConnected)return
+      if(!valid){
+        return msg.textContent='아이디, 비밀번호 또는 계정 상태를 확인하세요.'
+      }
+      if(join){
+        const profile={fullName:fullName.trim(),email}
+        const pending=session?(await api({action:'enroll',id,password:pw,...profile})).pending:false
+        db.users=db.users.filter(u=>u.id!==id)
+        db.users.push({id,pending,profile,salt,digest,admin:false,blocked:false})
+        screen('login',pending?'가입 신청이 접수되었습니다. 관리자 승인 후 로그인하세요.':'가입했습니다. 로그인해 주세요.')
+      }else if(change){
+        if(session)await api({action:'update',id,current,password:pw})
+        if(user)Object.assign(user,{salt,digest})
+        end('비밀번호가 변경되었습니다.')
+      }else{
+        if(session){
+          try{await api({action:'signin',id,password:current})}
+          catch(e){
+            msg.textContent=/승인 대기|5분 뒤/.test(e.message)?e.message:'아이디, 비밀번호 또는 계정 상태를 확인하세요.'
+            return
+          }
+          if(user){user.pending=false;user.blocked=false}
+        }
+        if(session && ['home','mummu','animal','ghibli'].includes(destination)){
+          location.replace('index.html?welcome#'+destination)
+          return
+        }
+        me=id
+        resetTimer()
+        const welcome=document.querySelector('#welcome')
+        welcome.textContent='안녕하세요! 환영합니다.'
+        setTimeout(()=>{welcome.textContent=''},4000)
+        home()
+      }
+    }catch(error){msg.textContent=error.message}
+    finally{form.querySelector(':scope > button').disabled=false}
+  }
+}
+function resetTimer(){
+  clearTimeout(timer)
+  timer=setTimeout(()=>logout('시간 만료'),1800000)
+}
+for(const event of ['pointerdown','keydown'])document.addEventListener(event,()=>{if(me)resetTimer()})
+function end(note){document.querySelector('#welcome').textContent='';clearTimeout(timer);me=null;screen('login',note)}
+async function logout(reason){
+  if(session){
+    const response=await fetch('/auth/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).catch(()=>null)
+    if(!response?.ok){msg.textContent='로그아웃에 실패했습니다. 다시 시도하세요.';return}
+  }
+  end(reason+' · 다시 로그인할 수 있습니다.')
+}
+function profileView(user,title){
+  const box=document.createElement('details')
+  box.innerHTML='<summary></summary><p></p>'
+  box.querySelector('summary').textContent=title
+  const info=user.profile
+  box.querySelector('p').textContent=info?
+    `이름 · ${info.fullName}\n이메일 · ${info.email}`:'등록된 회원 정보가 없습니다.'
+  return box
+}
+async function home(){
+  const db=read()
+  if(!db)return
+  if(session){
+    try{
+      const self=await api({action:'profile'})
+      const directory=self.users[0]?.admin ? await api({action:'directory'}) : self
+      if(!me || directory.me!==me)return
+      db.users=directory.users
+    }catch(e){return end(e.message)}
+  }
+  const account=db.users.find(u=>u.id===me)
+  if(!account || account.blocked)return end('다시 로그인하세요.')
+  msg.textContent=''
+  panel.innerHTML='<h1></h1><p></p><button id="change">비밀번호 변경</button> <button id="exit">로그아웃</button>'
+  panel.querySelector('h1').textContent=me
+  panel.querySelector('p').textContent=account.admin?'관리자':'일반 회원'
+  panel.querySelector('#change').onclick=()=>screen('change')
+  panel.querySelector('#exit').onclick=()=>logout('로그아웃')
+  panel.append(profileView(account,'내 회원 정보'))
+  if(!account.admin){
+    if(account.withdraw)return panel.insertAdjacentHTML('beforeend','<p>탈퇴 승인 대기 중입니다.</p>')
+    panel.append(button('회원 탈퇴 신청',async()=>{
+      if(!confirm('승인 시 회원 정보가 삭제됩니다. 탈퇴를 신청할까요?'))return
+      const latest=read()
+      if(!latest)return
+      const user=latest.users.find(x=>x.id===me)
+      if(session){
+        try{await api({action:'withdraw',id:me})}
+        catch(e){msg.textContent=e.message;return}
+      }else if(!user || user.admin || user.withdraw || user.blocked)return end('계정 상태를 확인하세요.')
+      if(user)user.withdraw=true
+      home()
+    }))
+    return
+  }
+  panel.insertAdjacentHTML('beforeend',`
+    <h2>회원 관리 · 회원 명부 (${db.users.length}명)</h2>
+    <p>가입 승인 대기 ${db.users.filter(u=>u.pending).length}명 · 탈퇴 신청 ${db.users.filter(u=>u.withdraw).length}명</p>
+    <label>회원 검색<input type="search" id="findUser" placeholder="아이디 또는 이름" autocomplete="off"></label>
+    <label>회원 상태<select id="filterUser"><option value="">전체</option><option value="join">가입 승인 대기</option><option value="withdraw">탈퇴 신청</option><option value="active">활성</option><option value="blocked">정지</option></select></label>
+    <small id="found" role="status"></small>
+    <button id="reloadMembers">명부 새로고침</button>
+    <details><summary>가입 · 탈퇴 승인 절차</summary><p>접수된 아이디를 펼쳐 회원 정보를 확인한 후 승인, 대기 또는 거부를 선택하세요. 대기 건은 나중에 다시 처리할 수 있습니다. 가입 거부와 탈퇴 승인은 계정 정보를 삭제합니다.</p></details>
+    <div id="members"></div>`)
+  document.querySelector('#reloadMembers').onclick=home
+  for(const u of db.users){
+    const row=document.createElement('article')
+    const request=u.pending?'가입':u.withdraw?'탈퇴':''
+    const status=request?request+(u.held?' 대기 (검토 중)':' 접수'):u.admin?'관리자':u.blocked?'정지':'활성'
+    row.append(profileView(u,u.id+' · '+status))
+    if(!u.admin){
+      const actions=request?[request+' 승인',request+' 대기',request+' 거부']:[u.blocked?'정지 해제':'이용 정지']
+      for(const action of actions)row.append(button(action,async()=>{
+        if(!confirm(u.id+' · '+action+' 처리할까요?'+(['탈퇴 승인','가입 거부'].includes(action)?' 계정 정보가 삭제됩니다.':'')))return
+        const latest=read()
+        if(!latest)return
+        const target=latest.users.find(x=>x.id===u.id)
+        if(session){
+          try{await api({action:'moderate',id:u.id,decision:action,revision:u.revision})}
+          catch(e){msg.textContent=e.message;return}
+          await home()
+          return
+        }
+        if(!latest.users.some(x=>x.id===me && x.admin) || JSON.stringify(target)!==JSON.stringify(u))return end('계정 정보를 다시 확인하세요.')
+        target.held=action.endsWith(' 대기')
+        if(target.held){
+          home()
+          return
+        }
+        if(action==='가입 거부'||action==='탈퇴 승인')latest.users=latest.users.filter(x=>x!==target)
+        else if(action==='가입 승인')target.pending=false
+        else if(action==='탈퇴 거부')target.withdraw=false
+        else target.blocked=!target.blocked
+        home()
+      }))
+    }
+    panel.querySelector('#members').append(row)
+  }
+  const search=panel.querySelector('#findUser'),filter=panel.querySelector('#filterUser')
+  function applyFilter(){
+    const term=search.value.trim().toLowerCase()
+    let count=0
+    const members=panel.querySelector('#members')
+    db.users.forEach((u,index)=>{
+      const state=u.pending?'join':u.withdraw?'withdraw':u.blocked?'blocked':'active'
+      const visible=(!filter.value || filter.value===state) && (u.id+' '+(u.profile?.fullName||'')).toLowerCase().includes(term)
+      members.children[index].hidden=!visible
+      if(visible)count++
+    })
+    panel.querySelector('#found').textContent='조회 결과 '+count+'명'
+  }
+  search.oninput=filter.onchange=applyFilter
+  applyFilter()
+}
+function button(text,fn){
+  const el=document.createElement('button')
+  el.textContent=text
+  el.onclick=fn
+  return el
+}
+async function start(){
+  if(query.has('join'))return screen('join')
+  if(['id','password'].includes(query.get('find')))return recovery(query.get('find'))
+  if(session){
+    const state=await fetch('/auth/me',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>null)
+    if(state?.center){
+      me=state.center
+      if(query.has('logout')){
+        await logout('로그아웃')
+        if(!me)location.replace('index.html')
+        return
+      }
+      resetTimer()
+      return home()
+    }
+  }
+  screen('login',destination && destination!=='home'?'로그인 후 선택한 페이지로 이동합니다.':'')
+}
+async function verifyManager(){
+  if(!session || !document.querySelector('#members'))return
+  const state=await fetch('/auth/me',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>null)
+  if(!state?.centerAdmin || state.center!==me)location.replace('index.html')
+}
+if(session){
+  setInterval(verifyManager,15000)
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)verifyManager()})
+}
+start()
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
+if(session){
+  document.querySelector('footer').textContent='이름과 이메일은 서버에 암호화해 저장됩니다.'
+}
+</script>
+</body>
+</html>

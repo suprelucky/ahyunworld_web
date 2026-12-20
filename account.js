@@ -1,0 +1,334 @@
+const byId=id=>document.getElementById(id)
+if(new URLSearchParams(location.search).has('welcome')){
+  history.replaceState(null,'',location.pathname+location.hash)
+  if(byId('mummu')){
+    byId('welcome').textContent='안녕하세요! 환영합니다.'
+    setTimeout(()=>{byId('welcome').textContent=''},4000)
+  }
+}
+const puppy = document.querySelector('.puppy')
+puppy.addEventListener('click', () => {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    puppy.classList.toggle('resting')
+  }
+})
+
+const puppySong = byId('puppy-song')
+const musicButton = byId('puppy-music')
+function updateMusicButton(){
+  const playing=!puppySong.paused
+  musicButton.setAttribute('aria-pressed',String(playing))
+  musicButton.setAttribute('aria-label',playing?'곰 세 마리 동요 일시정지':'곰 세 마리 동요 재생')
+  musicButton.querySelector('span').textContent=playing?'멈춤':'동요'
+}
+async function togglePuppySong(){
+  if(!puppySong.paused)return puppySong.pause()
+  try{await puppySong.play()}
+  catch(error){
+    if(error.name!=='AbortError'){
+      updateMusicButton()
+      byId('welcome').textContent='동요를 재생할 수 없어요.'
+      setTimeout(()=>{byId('welcome').textContent=''},4000)
+    }
+  }
+}
+for(const event of ['play','pause','ended'])puppySong.addEventListener(event,updateMusicButton)
+musicButton.onclick=togglePuppySong
+puppy.addEventListener('click',togglePuppySong)
+window.addEventListener('keydown',event=>{
+  if(event.key==='Escape')puppySong.pause()
+})
+window.addEventListener('pagehide',()=>puppySong.pause())
+
+// The two cubic curves run midway between the edges of the forest path.
+// Position the paws and shadow together, keeping the head free to bounce.
+const route = [
+  [[30,0],[94,12],[0,26],[50,41]],
+  [[50,41],[80,54],[65,69],[50,82]]
+]
+function trailPoint(progress){
+  const segment=progress<.5?0:1
+  const u=progress*2-segment, v=1-u
+  const weights=[v**3,3*v*v*u,3*v*u*u,u**3]
+  return [0,1].map(axis=>route[segment].reduce((sum,point,i)=>sum+weights[i]*point[axis],0))
+}
+function runPuppy(){
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches)return
+  puppy.getAnimations({subtree:true}).forEach(animation=>animation.cancel())
+  const frameCount=64
+  const timing={duration:4000, easing:`steps(${frameCount-1}, end)`}
+  const {width,height}=puppy.closest('.trail').getBoundingClientRect()
+  if(!width || !height)return
+  // Measure the centerline in screen pixels for equal strides through bends.
+  const distances=[0]
+  let [lastX,lastY]=trailPoint(0)
+  const samples=1024
+  for(let i=1;i<=samples;i++){
+    const [x,y]=trailPoint(i/samples)
+    distances.push(distances[i-1]+Math.hypot((x-lastX)*width,(y-lastY)*height))
+    lastX=x
+    lastY=y
+  }
+  let next=1
+  const poses=Array.from({length:frameCount},(_,i)=>{
+    const t=i/(frameCount-1)
+    const target=t*distances[samples]
+    while(next<samples && distances[next]<target)next++
+    const fraction=(target-distances[next-1])/(distances[next]-distances[next-1])
+    const depth=(next-1+fraction)/samples
+    const [x,y]=trailPoint(depth)
+    return {t,x,y,scale:.065+.935*depth**1.45,phase:Math.PI*16*t}
+  })
+  // Face the next footprint. Keep the final pose aligned with the resting SVG.
+  poses.forEach((pose,i)=>{
+    const ahead=poses[i+1]
+    const dx=ahead?(ahead.x-pose.x)*width:-1
+    const dy=ahead?(ahead.y-pose.y)*height:0
+    pose.direction=dx<0?-1:1
+    pose.incline=Math.min(18,Math.atan2(dy,Math.abs(dx))*180/Math.PI)
+  })
+  puppy.animate(poses.map(({x,y,scale})=>({
+    left:x+'%',top:y+'%',transform:'scale('+scale+')'
+  })),timing)
+  // Switch sides in one step so the dog never flattens during a turn.
+  puppy.querySelector('.facing').animate(poses.map(({direction})=>({
+    transform:'scaleX('+direction+')'
+  })),timing)
+  puppy.querySelector('.runner').animate(poses.map(({incline})=>({
+    transform:'rotate('+incline+'deg)'
+  })),timing)
+  const pose=(selector,transform)=>{
+    const frames=poses.map(({t,phase})=>({transform:transform(t,phase)}))
+    puppy.querySelectorAll(selector).forEach(node=>node.animate(frames,timing))
+  }
+  pose('.bounce',(t,p)=>'translateY('+(-36*Math.sin(p/2)**2)+'px)')
+  pose('.shade',(t,p)=>'scaleX('+(1-.22*Math.sin(p/2)**2)+')')
+  for(const [part,angle] of [['paw',36],['hind',-34]]){
+    for(const side of ['near','far']){
+      pose('.'+part+'.'+side,(t,p)=>'rotate('+(angle*(side==='near'?1:-1)*Math.sin(p))+'deg)')
+    }
+  }
+  pose('.head',(t,p)=>'rotate('+(4*Math.sin(p))+'deg)')
+  pose('.flop',(t,p)=>'rotate('+(-18*Math.sin(p))+'deg)')
+  pose('.tail',t=>'rotate('+(16*Math.sin(32*Math.PI*t))+'deg)')
+}
+puppy.addEventListener('click',runPuppy)
+runPuppy()
+
+const access = byId('member-access')
+const membership = byId('membership')
+const memberForm = byId('member-form')
+const submitMember = memberForm.querySelector('[type=submit]')
+const switchMember = byId('member-switch')
+const feedback = memberForm.querySelector('[role=status]')
+let signedIn = false
+
+const loginHome = 'http://127.0.0.1:8000/'
+const staticPreview = location.protocol === 'file:' ||
+  (['localhost','127.0.0.1'].includes(location.hostname) && location.port === '5500')
+async function authRequest(route, data = {}) {
+  if(staticPreview) throw Error('로그인 전용 서버에서 이용하세요.')
+  const response = await fetch('/auth/'+route, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
+  }).catch(()=>null)
+  if(!response) throw Error('서버가 응답하지 않습니다. Ahyun.command를 실행한 뒤 다시 시도하세요.')
+  if([404,405,501].includes(response.status)) throw Error('현재 주소에서는 가입할 수 없습니다. Ahyun.command를 실행해 주세요.')
+  const result = await response.json().catch(()=>null)
+  if(!response?.ok || !result) throw Error(result?.message || '로그인 서버에 연결할 수 없습니다.')
+  return result
+}
+const quickLogin=byId('quick-login')
+const loginError=byId('login-error')
+const joinButton=byId('member-join')
+const centerUrl=staticPreview ? loginHome+'auth.html' : 'auth.html'
+const memberPages=['#mummu','#animal','#ghibli']
+let centerId=null, centerAdmin=false
+function showSession(active, admin=false, center=null, canManage=false) {
+  centerAdmin=canManage
+  byId('open-directory').hidden = !admin
+  signedIn = active
+  centerId = center
+  quickLogin.classList.toggle('authenticated',active)
+  for(const input of quickLogin.querySelectorAll('input'))input.disabled=active
+  access.textContent = active ? '로그아웃' : '로그인'
+  joinButton.hidden = active && !center
+  joinButton.textContent = active ? (canManage?'회원관리':'내 정보') : '회원가입'
+}
+joinButton.onclick=()=>location.assign(centerAdmin?'admin.html':centerUrl+(signedIn?'':'?join'))
+function requireLogin(){
+  if(memberPages.includes(location.hash)){
+    location.replace(centerUrl+'?next='+location.hash.slice(1))
+  }
+}
+if(!byId('mummu')){
+  window.addEventListener('hashchange',requireLogin)
+  requireLogin()
+}
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
+const passwordInput = byId('login-password')
+const reveal = memberForm.querySelector('.reveal')
+function revealPassword(visible){
+  passwordInput.type = visible ? 'text' : 'password'
+  reveal.textContent = visible ? '숨기기' : '보기'
+  reveal.setAttribute('aria-label','비밀번호 '+reveal.textContent)
+}
+reveal.onclick = ()=>revealPassword(passwordInput.type==='password')
+function showLegacyLogin(){
+  revealPassword(false)
+  membership.scrollTop=0
+  feedback.classList.remove('success')
+  passwordInput.value=''
+  feedback.textContent=''
+}
+quickLogin.oninput=()=>{loginError.textContent=''}
+quickLogin.onsubmit = async event => {
+  event.preventDefault()
+  if(!signedIn){
+    const session=document.querySelector('meta[name=session]')?.content
+    if(!session)return location.assign(centerUrl+'?next=home')
+    const id=quickLogin.elements.uid.value.trim().toLowerCase()
+    const password=quickLogin.elements.current.value
+    const post=async body=>{
+      const response=await fetch('/auth/center',{method:'POST',headers:{'Content-Type':'application/json','X-Session':session},body:JSON.stringify(body)})
+      if(!response.ok)throw Error()
+      return response.json()
+    }
+    loginError.textContent=''
+    access.disabled=true
+    try{
+      const result=await post({action:'signin',id,password})
+      const success=!result.error
+      if(success)return location.replace('index.html?welcome#home')
+      loginError.textContent=/승인 대기|5분 뒤/.test(result.error)?result.error:'아이디, 비밀번호 또는 계정 상태를 확인하세요.'
+      quickLogin.elements.current.select()
+    }catch{loginError.textContent='서버 연결을 확인하고 새로고침해 주세요.'}
+    finally{access.disabled=false}
+    return
+  }
+  if(centerId)return location.assign(centerUrl+'?logout')
+  try {
+    await authRequest('logout')
+    location.replace('index.html')
+  } catch(error){ alert(error.message) }
+}
+byId('member-close').onclick = ()=>membership.close()
+membership.onclose = ()=>memberForm.reset()
+switchMember.onclick = ()=>location.assign(centerUrl+'?join')
+memberForm.onsubmit = async event => {
+  event.preventDefault()
+  const data = Object.fromEntries(new FormData(memberForm))
+  data.id = data.id.trim()
+  feedback.classList.remove('success')
+  submitMember.disabled = switchMember.disabled = true
+  feedback.textContent = '처리 중입니다…'
+  try {
+    await authRequest('login',data)
+    location.replace('index.html?welcome#home')
+  } catch(error) {
+    feedback.textContent = error.message
+  } finally {
+    submitMember.disabled = switchMember.disabled = false
+  }
+}
+if(!staticPreview){
+  access.disabled = true
+  authRequest('me').then(result=>showSession(result.loggedIn,result.admin,result.center,result.centerAdmin))
+    .catch(()=>showSession(false)).finally(()=>{
+      access.disabled=false
+      if(location.hash==='#login'){
+        history.replaceState(null,'',location.pathname+'#home')
+        if(!signedIn){
+          showLegacyLogin()
+          membership.showModal()
+          memberForm.elements.id.focus()
+        }
+      }
+    })
+}
+
+const recovery = byId('recovery')
+const changePassword = byId('change-password')
+byId('forgot').onclick = () => {
+  membership.close()
+  changePassword.querySelector('p').textContent = ''
+  recovery.showModal()
+}
+recovery.onclose = () => changePassword.reset()
+changePassword.onsubmit = async event => {
+  event.preventDefault()
+  try {
+    const result = await authRequest('change',Object.fromEntries(new FormData(changePassword)))
+    recovery.close()
+    showLegacyLogin()
+    membership.showModal()
+    feedback.classList.add('success')
+    feedback.textContent = result.message
+  } catch(error){ changePassword.querySelector('p').textContent = error.message }
+}
+
+const directory = byId('directory')
+const list = byId('member-list')
+const issued = byId('issued')
+const memberSearch = byId('member-search')
+function filterMembers(){
+  const query = memberSearch.value.trim().toLowerCase()
+  let count = 0
+  for(const row of list.children){
+    row.hidden = !row.dataset.search.includes(query)
+    if(!row.hidden)count++
+  }
+  byId('member-count').textContent = query
+    ? (count ? '검색 결과 '+count+'명' : '일치하는 회원이 없습니다.')
+    : '전체 회원 '+count+'명'
+}
+memberSearch.oninput = filterMembers
+let refreshTimer, lastMembers, directoryVersion = 0
+async function refreshMembers(version){
+  try {
+    const {members} = await authRequest('members')
+    if(!directory.open || version!==directoryVersion)return
+    const snapshot = JSON.stringify(members)
+    if(snapshot !== lastMembers){
+      lastMembers = snapshot
+      list.replaceChildren()
+      if(!members.length)list.textContent = '가입한 회원이 없습니다.'
+      for(const member of members){
+        const row = document.createElement('article')
+        row.dataset.search = [member.id].join(' ').toLowerCase()
+        const title = document.createElement('strong')
+        title.textContent = [member.id,member.approved?'승인':'제한'].filter(Boolean).join(' · ')
+        const issue = document.createElement('button')
+        issue.textContent = '재설정 코드 발급'
+        issue.onclick = async () => {
+          if(!confirm(member.id+' 회원의 본인을 확인했나요? 기존 코드는 무효가 됩니다.'))return
+          try {
+            const result = await authRequest('issue',{id:member.id})
+            if(directory.open && version===directoryVersion)issued.textContent = member.id+' · 10분간 1회 사용 · '+result.code
+          } catch(error){ issued.textContent = error.message }
+        }
+        row.append(title,issue)
+        list.append(row)
+      }
+      filterMembers()
+    }
+    refreshTimer = setTimeout(refreshMembers,2000,version)
+  } catch(error){
+    if(version!==directoryVersion)return
+    directory.close()
+    showSession(false)
+    alert(error.message)
+  }
+}
+byId('open-directory').onclick = () => {
+  directory.showModal()
+  refreshMembers(++directoryVersion)
+}
+directory.onclose = () => {
+  directoryVersion++
+  memberSearch.value=''
+  byId('member-count').textContent=''
+  clearTimeout(refreshTimer)
+  lastMembers = null
+  list.replaceChildren()
+  issued.textContent = ''
+}
