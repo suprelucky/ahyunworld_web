@@ -6,8 +6,8 @@
 <!--session-->
 <title>Ahyun's World | 우리 아이 첫 배움 놀이터</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="landing.css">
-<script defer src="account.js?v=landing-login-1"></script>
+<link rel="stylesheet" href="landing.css?v=landing-login-2">
+<script defer src="account.js?v=landing-login-2"></script>
 <body id="top">
 <div id="welcome" role="status" aria-live="polite"></div>
 <header><nav aria-label="주 메뉴">
@@ -40,6 +40,11 @@
 <span role="alert" id="login-error"></span>
 </form>
 </nav></header>
+<dialog id="account-dialog" aria-labelledby="account-heading">
+<div class="account-bar"><b id="account-heading">회원가입</b>
+<button type="button" id="account-close" aria-label="닫기">×</button></div>
+<div id="account-content"></div>
+</dialog>
 <dialog id="membership" aria-labelledby="member-title">
 <button type="button" id="member-close" aria-label="닫기">×</button>
 <svg class="member-face" aria-hidden="true" viewBox="-182 -140 364 300"><use href="#face"/></svg>

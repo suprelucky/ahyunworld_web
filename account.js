@@ -124,7 +124,6 @@ const feedback = memberForm.querySelector('[role=status]')
 let signedIn = false
 
 const session = document.querySelector('meta[name=session]')?.content
-const centerUrl = 'auth.html'
 async function authRequest(route, data = {}) {
   if(!session) throw Error('회원센터에서 진행해 주세요.')
   const response = await fetch('/auth/'+route, {
@@ -154,7 +153,7 @@ async function findLocalLanding(){
     try{
       const response=await fetch(base+'/auth/ready',{method:'HEAD',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(1200)})
       if(response.status===204 && response.headers.get('X-Ahyun-App')==='ahyunworld_web'){
-        location.replace(base+'/'+(loginTarget==='#home'?'#login':loginTarget))
+        location.replace(base+'/'+(accountDialog.open?'#join':loginTarget==='#home'?'#login':loginTarget))
         return
       }
     }catch{}
@@ -167,7 +166,7 @@ for(const input of quickLogin.querySelectorAll('input')){
     input.onfocus=input.onclick=()=>{loginError.textContent=offlineLogin}
   }
 }
-if(!session)findLocalLanding()
+
 document.addEventListener('pointerdown',event=>{
   if(!quickLogin.contains(event.target))loginError.textContent=''
 })
@@ -185,14 +184,50 @@ function showSession(active, admin=false, center=null, canManage=false) {
   joinButton.hidden = active && !center
   joinButton.textContent = active ? (canManage?'회원관리':'내 정보') : '회원가입'
 }
-joinButton.onclick=()=>location.assign(centerAdmin?'admin.html':centerUrl+(signedIn?'':'?join'))
+const accountDialog=byId('account-dialog')
+const accountContent=byId('account-content')
+function openAccount(){
+  if(accountDialog.open)return
+  const title=signedIn?(centerAdmin?'회원관리':'내 정보'):'회원가입'
+  byId('account-heading').textContent=title
+  const frame=document.createElement('iframe')
+  frame.title=title
+  frame.src=(centerAdmin?'admin.html':'auth.html')+'?panel=1'+(signedIn?'':'&join')
+  accountContent.replaceChildren(frame)
+  accountDialog.showModal()
+  puppySong.pause()
+}
+joinButton.onclick=openAccount
+byId('account-close').onclick=()=>accountDialog.close()
+accountDialog.onclose=()=>{if(!accountDialog.open)accountContent.replaceChildren()}
+window.addEventListener('message',event=>{
+  if(event.origin!==location.origin || !accountDialog.open ||
+     event.source!==accountContent.firstElementChild?.contentWindow)return
+  if(event.data?.type==='ahyun-close')return accountDialog.close()
+  if(event.data?.type!=='ahyun-return')return
+  accountDialog.close()
+  if(signedIn)return location.replace('index.html#login')
+  focusLandingLogin(event.data.notice || '')
+})
+function openLinkedAccount(){
+  if(location.hash!=='#join' && location.hash!=='#profile')return
+  const profile=location.hash==='#profile'
+  history.replaceState(null,'',location.pathname+'#home')
+  if(profile && !signedIn)return focusLandingLogin()
+  openAccount()
+}
+if(!session){
+  openLinkedAccount()
+  findLocalLanding()
+}
 function requireLogin(){
   if(location.hash==='#home')loginTarget='#home'
   const requested=memberPages.includes(location.hash)
-  if(!requested && location.hash!=='#login')return
+  const resetDone=location.hash==='#reset-done'
+  if(!requested && !resetDone && location.hash!=='#login')return
   loginTarget=requested?location.hash:'#home'
   history.replaceState(null,'',location.pathname+location.search+'#home')
-  focusLandingLogin(requested?'로그인하면 선택한 페이지가 열립니다.':'')
+  focusLandingLogin(resetDone?'새 비밀번호로 로그인하세요.':requested?'로그인하면 선택한 페이지가 열립니다.':'')
 }
 if(!byId('mummu')){
   window.addEventListener('hashchange',requireLogin)
@@ -248,7 +283,7 @@ quickLogin.onsubmit = async event => {
 }
 byId('member-close').onclick = ()=>membership.close()
 membership.onclose = ()=>memberForm.reset()
-switchMember.onclick = ()=>location.assign(centerUrl+'?join')
+switchMember.onclick = ()=>{membership.close();openAccount()}
 memberForm.onsubmit = async event => {
   event.preventDefault()
   const data = Object.fromEntries(new FormData(memberForm))
@@ -270,6 +305,7 @@ if(session){
   authRequest('me').then(result=>showSession(result.loggedIn,result.admin,result.center,result.centerAdmin))
     .catch(()=>showSession(false)).finally(()=>{
       access.disabled=false
+      openLinkedAccount()
       if(location.hash==='#legacy-login'){
         history.replaceState(null,'',location.pathname+'#home')
         if(!signedIn){

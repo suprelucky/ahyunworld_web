@@ -88,13 +88,19 @@ fieldset[disabled]{opacity:.6}
 button:disabled{cursor:default;opacity:.6}
 #delete-account button{background:#a53e32}
 output{display:block;overflow-wrap:anywhere}
+body.embedded{background:white}
+.embedded header,.embedded main>p,.embedded section>#panel>h1:has(+p+form){display:none}
+.embedded main{margin:0 auto;width:100%}
+.embedded section{padding:14px clamp(16px,5vw,28px) 0;border:0;box-shadow:none}
+.embedded footer,.embedded #soundtrack{padding-bottom:14px}
+.embedded #panel>p:first-of-type{margin-top:0}
 </style>
 </head>
 <body>
 <div id="welcome" role="status" aria-live="polite"></div>
 <header><a href="index.html" style="text-decoration:none"><strong>AHYUN</strong> 홈</a><small>회원센터</small></header>
 <main><section><div hidden class="notice" role="status" id="connection"></div><div id="panel"></div><div id="msg" role="status"></div>
-<a class="back-login" href="auth.html?next=home" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>로그인으로 돌아가기</a></section>
+<a class="back-login" href="index.html#login" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>로그인으로 돌아가기</a></section>
 <p style="text-align:center"><a href="index.html#legacy-login">기존 서버 계정 로그인</a></p><a class="policy-link" href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침 ↗</a><footer></footer>
 <div id="soundtrack" hidden>
 <audio preload="auto" hidden></audio>
@@ -105,7 +111,15 @@ output{display:block;overflow-wrap:anywhere}
 'use strict'
 const panel=document.querySelector('#panel'), msg=document.querySelector('#msg')
 const query=new URLSearchParams(location.search)
-let destination=query.get('next')
+const embedded=window.parent!==window && query.get('panel')==='1'
+document.body.classList.toggle('embedded',embedded)
+function returnToLogin(notice=''){
+  if(embedded){
+    parent.postMessage({type:'ahyun-return',notice},location.origin==='null'?'*':location.origin)
+    return
+  }
+  location.replace(notice==='새 비밀번호로 로그인하세요.'?'index.html#reset-done':'index.html#login')
+}
 const session=document.querySelector('meta[name=session]')?.content
 const soundtrack=document.querySelector('#soundtrack')
 const piano=soundtrack.querySelector('audio')
@@ -135,7 +149,7 @@ function setView(mode){
   document.body.classList.toggle('autumn',login)
   const back=document.querySelector('.back-login')
   back.hidden=!finding
-  back.href='auth.html?next='+(['mummu','animal','ghibli'].includes(destination)?destination:'home')
+  back.href='index.html#login'
   const title={id:'ID 찾기',password:'비밀번호 찾기',login:'로그인'}[mode]
   document.title=title?title+' | AHYUN':'AHYUN 회원센터'
   const track=mode==='join'?joinTrack:(finding || login)?loginTrack:null
@@ -160,7 +174,7 @@ function preview(form){
   connection.textContent='회원 서비스 준비 중입니다. 지금은 양식만 볼 수 있어요.'
 }
 async function connectLocal(){
-  if(session || location.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(location.hostname))return
+  if(embedded || session || location.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(location.hostname))return
   for(const port of [8000,8001,8002]){
     const base='http://127.0.0.1:'+port
     if(location.origin===base)continue
@@ -170,7 +184,6 @@ async function connectLocal(){
       const url=new URL('/auth.html',base)
       if(query.has('join'))url.searchParams.set('join','')
       if(['id','password'].includes(query.get('find')))url.searchParams.set('find',query.get('find'))
-      if(['home','mummu','animal','ghibli'].includes(destination))url.searchParams.set('next',destination)
       location.replace(url.href)
       return
     }catch{}
@@ -234,7 +247,7 @@ function recovery(mode){
         const reset=form.querySelector(':scope > button')
         reset.disabled=true
         try{
-          if(Date.now()>expires)return screen('login','다시 이메일 인증을 진행하세요.')
+          if(Date.now()>expires)return recovery('password')
           await api({action:'reset',id:account,password:pw,proof})
           screen('login','새 비밀번호로 로그인하세요.')
         }catch(e){msg.textContent=e.message}
@@ -273,10 +286,11 @@ function field(label,name,kind='new-password'){
   return `<label>${label}<input required name="${name}" autocomplete="${kind}" ${attrs}></label>`
 }
 function screen(mode='login',notice=''){
+  if(mode==='login')return returnToLogin(notice)
   setView(mode)
   msg.textContent=notice
   const join=mode==='join', change=mode==='change'
-  const title=join?'회원가입':change?'비밀번호 변경':'로그인'
+  const title=join?'회원가입':'비밀번호 변경'
   panel.innerHTML='<h1>'+title+'</h1><p></p><form>'+
     (join?`<label>가입하는 분의 나이<select name="ageGroup" required>
       <option value="">선택해 주세요</option><option value="14plus">만 14세 이상</option><option value="under14">만 14세 미만</option>
@@ -294,21 +308,16 @@ function screen(mode='login',notice=''){
       <label>확인 코드<input name="guardianCode" autocomplete="off" maxlength="64"></label>
       <button type="button" id="verify-guardian">법정대리인 확인</button><output id="guardian-status"></output></div>
       <fieldset id="join-fields" disabled><div class="identity">${field('아이디','uid','username')}<button type="button" id="checkId">중복 확인</button></div>
-      <small role="status" id="availability"></small>`:change?'':field('아이디','uid','username'))+
-    (join?'':field(change?'현재 비밀번호':'비밀번호','current','current-password'))+
-    (mode==='login'?'':field(change?'새 비밀번호':'비밀번호','pw')+field('비밀번호 확인','repeat'))+
+      <small role="status" id="availability"></small>`:field('현재 비밀번호','current','current-password'))+
+    field(change?'새 비밀번호':'비밀번호','pw')+field('비밀번호 확인','repeat')+
     (join?`
       <label>이름 또는 별명<input required name="fullName" autocomplete="off" maxlength="60" placeholder="별명을 사용해도 됩니다"></label>
       <label>이메일 주소<input required type="email" name="email" autocomplete="email" maxlength="254" placeholder="member@example.com"></label>
       </fieldset><small>${session?'관리자가 가입을 승인한 뒤 이용할 수 있습니다.':'실제 개인정보나 비밀번호를 입력하지 마세요.'}</small>`:'')+
-    '<button>'+title+'</button></form><nav><button>'+(join?'로그인으로 돌아가기':change?'취소':'회원가입')+'</button></nav>'
-  panel.querySelector('p').textContent=change?'변경 후 다시 로그인해 주세요.':join?'아이디는 영문과 숫자를 모두 포함해 8자 이상 입력하세요. 가입 승인 후 로그인할 수 있습니다.':'아현 회원 계정으로 로그인하세요.'
-  panel.querySelector('nav button').onclick=()=>change?home():screen(join?'login':'join')
+    '<button>'+title+'</button></form><nav><button>'+(join?'로그인으로 돌아가기':'취소')+'</button></nav>'
+  panel.querySelector('p').textContent=change?'변경 후 다시 로그인해 주세요.':'아이디는 영문과 숫자를 모두 포함해 8자 이상 입력하세요. 가입 승인 후 로그인할 수 있습니다.'
+  panel.querySelector('nav button').onclick=()=>change?home():returnToLogin()
   const form=panel.querySelector('form')
-  if(mode==='login'){
-    panel.querySelector('nav').append(button('ID 찾기',()=>recovery('id')),button('비밀번호 찾기',()=>recovery('password')))
-    form.elements.uid.addEventListener('input',()=>{msg.textContent=''})
-  }
   function consentData(){
     const f=form.elements
     const data={version:policyVersion,ageGroup:f.ageGroup.value,consent:f.agree.checked}
@@ -405,18 +414,6 @@ function screen(mode='login',notice=''){
       }else if(change){
         await api({action:'update',id,current,password:pw})
         end('비밀번호가 변경되었습니다.')
-      }else{
-        await api({action:'signin',id,password:current})
-        if(['home','mummu','animal','ghibli'].includes(destination)){
-          location.replace('index.html?welcome#'+destination)
-          return
-        }
-        me=id
-        resetTimer()
-        const welcome=document.querySelector('#welcome')
-        welcome.textContent='안녕하세요! 환영합니다.'
-        setTimeout(()=>{welcome.textContent=''},4000)
-        home()
       }
     }catch(error){msg.textContent=error.message}
     finally{form.querySelector(':scope > button').disabled=false}
@@ -562,43 +559,33 @@ function button(text,fn){
   el.onclick=fn
   return el
 }
-document.querySelector('.back-login').onclick=event=>{
-  if(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return
-  event.preventDefault()
-  const url=new URL(event.currentTarget.href)
-  destination=url.searchParams.get('next')
-  history.replaceState(null,'',url)
-  screen('login')
-}
 async function start(){
-  if(query.has('join'))return screen('join')
   if(['id','password'].includes(query.get('find')))return recovery(query.get('find'))
-  if(session){
-    const state=await fetch('/auth/me',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>null)
-    if(state?.center){
-      me=state.center
-      if(query.has('logout')){
-        await logout('로그아웃')
-        if(!me)location.replace('index.html')
-        return
-      }
-      resetTimer()
-      return home()
-    }
+  if(!embedded){
+    const route=query.has('join')?'#join':location.pathname.endsWith('/admin.html')?'#profile':'#login'
+    return location.replace('index.html'+route)
   }
-  screen('login',destination && destination!=='home'?'로그인 후 선택한 페이지로 이동합니다.':'')
+  if(query.has('join'))return screen('join')
+  const state=await fetch('/auth/me',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>null)
+  if(!state?.center)return returnToLogin()
+  me=state.center
+  resetTimer()
+  return home()
 }
 async function verifyManager(){
   if(!session || !document.querySelector('#members'))return
   const state=await fetch('/auth/me',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(r=>r.json()).catch(()=>null)
-  if(!state?.centerAdmin || state.center!==me)location.replace('index.html')
+  if(!state?.centerAdmin || state.center!==me)returnToLogin()
 }
 if(session){
   setInterval(verifyManager,15000)
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)verifyManager()})
 }
 start()
-connectLocal()
+if(query.has('find'))connectLocal()
+if(embedded)document.addEventListener('keydown',event=>{
+  if(event.key==='Escape')parent.postMessage({type:'ahyun-close'},location.origin==='null'?'*':location.origin)
+})
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 if(session){
   document.querySelector('footer').textContent='이름과 이메일은 서버에 암호화해 저장됩니다.'
