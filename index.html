@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!--session-->
+<title>Ahyun's World | 우리 아이 첫 배움 놀이터</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="landing.css">
+<script defer src="account.js"></script>
+<body id="top">
+<div id="welcome" role="status" aria-live="polite"></div>
+<header><nav aria-label="주 메뉴">
+<a class="logo" href="#home"><svg viewBox="-182 -140 364 300" aria-hidden="true" width="62" height="58">
+<defs>
+  <g id="face" fill="#f0cf9c" stroke="#34231e" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-125 -27C-205 -60 -159 -157 -92 -81C-50 -105 50 -104 92 -81C153 -153 208 -61 127 -28C158 53 100 103 0 101C-113 103 -152 47 -125 -27Z"/>
+    <g fill="#30201e" stroke="none">
+      <ellipse cx="-49" cy="-5" rx="8" ry="13"/><ellipse cx="49" cy="-5" rx="8" ry="13"/>
+      <path d="M-16 7Q-18 -4 0 -4Q28 -4 8 15Q-2 23 -16 7"/>
+    </g>
+    <path fill="#ff8279" stroke-width="6" d="M-28 31Q-21 92 9 65Q27 52 27 30Z"/>
+    <path fill="#f0cf9c" stroke-width="7" d="M0 12V23M-39 22Q-24 46 0 23Q24 46 39 22"/>
+    <g fill="#ffab8c" stroke="none"><ellipse cx="-83" cy="22" rx="17" ry="9"/><ellipse cx="83" cy="22" rx="17" ry="9"/></g>
+  </g>
+</defs>
+<path d="M-81 79Q0 112 81 79" stroke="#f94a45" stroke-width="24" fill="none" stroke-linecap="round"/>
+<use href="#face"/>
+</svg>Ahyun's World</a>
+<div class="tabs"><a href="#home" aria-current="page">처음</a><a href="#mummu">멈무놀이터</a><a href="#animal">동물과 친해지기</a><a href="#ghibli">지브리 극장</a></div>
+<form class="account-actions" id="quick-login" method="post" action="/auth/center" aria-label="로그인">
+<input name="uid" aria-label="아이디" placeholder="ID" autocomplete="username" autocapitalize="none" required>
+<input name="current" aria-label="비밀번호" placeholder="Password" type="password" autocomplete="current-password" required>
+<button id="member-access" type="submit">로그인</button>
+<div class="account-links">
+<a href="auth.html?find=id">ID 찾기</a>
+<a href="auth.html?find=password">비밀번호 찾기</a>
+<button id="member-join" type="button">회원가입</button>
+</div>
+<span role="alert" id="login-error"></span>
+</form>
+</nav></header>
+<dialog id="membership" aria-labelledby="member-title">
+<button type="button" id="member-close" aria-label="닫기">×</button>
+<svg class="member-face" aria-hidden="true" viewBox="-182 -140 364 300"><use href="#face"/></svg>
+<h2 id="member-title">로그인</h2>
+<form id="member-form" method="post" action="/auth/login">
+<label>아이디<input name="id" aria-describedby="id-rule" required autocomplete="username" maxlength="80" autocapitalize="none" spellcheck="false"></label>
+<small id="id-rule" hidden>영문, 숫자, 밑줄(_), 점(.), 하이픈(-)으로 4~80자</small>
+<label for="login-password">비밀번호</label>
+<div class="secret-field"><input id="login-password" name="password" type="password" required autocomplete="current-password" maxlength="128" aria-describedby="password-rule"><button type="button" class="reveal" aria-label="비밀번호 보기">보기</button></div>
+<small id="password-rule" hidden>12~128자로 입력해 주세요.</small>
+
+<p role="status"></p>
+<button type="submit">로그인</button>
+<button type="button" id="member-switch">회원가입</button>
+<button type="button" id="forgot">아이디 · 비밀번호 찾기</button>
+</form>
+</dialog>
+<dialog id="recovery" aria-label="계정 찾기">
+<form method="dialog"><button>닫기</button></form>
+<h2>계정 찾기</h2>
+<p>관리자에게 계정 복구를 요청하세요. 본인 확인 후 아이디와 일회용 재설정 코드를 받을 수 있어요.</p>
+<form id="change-password" method="post" action="/auth/change">
+<label>아이디<input name="id" autocomplete="username" required></label>
+<label>재설정 코드<input name="code" autocomplete="one-time-code" required></label>
+<label>새 비밀번호<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" placeholder="12~128자" required></label>
+<p role="status"></p><button>비밀번호 변경</button>
+</form>
+</dialog>
+<dialog id="directory" aria-label="auth 회원 목록">
+<form method="dialog"><button>닫기</button></form>
+<h2>auth · 회원 목록</h2>
+<p>별도로 본인을 확인한 뒤 아이디와 코드를 직접 전달하세요.</p>
+<input id="member-search" type="search" aria-label="회원 검색" placeholder="아이디로 검색" autocomplete="off">
+<p id="member-count" role="status"></p>
+<output id="issued"></output>
+<div id="member-list"></div>
+</dialog>
+<main>
+<div id="home" class="page">
+<button id="open-directory" hidden>기존 회원 관리</button>
+<audio id="puppy-song" src="audio/동요 - 곰세마리 ....mp3" preload="none" hidden></audio>
+<section class="hero">
+<button id="puppy-music" aria-label="곰 세 마리 동요 재생" aria-pressed="false" aria-controls="puppy-song">
+<svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M10 6L28 2V23A6 5 0 1 1 24 18V9L14 11V26A6 5 0 1 1 10 21Z"/></svg><span>동요</span></button>
+<div class="wrap">
+<h1>멍멍, 안녕!<br><em>같이 놀자!</em></h1>
+
+<p class="hero-note">멈무와 그림책을 읽고 동물 친구들을 만나 봐!</p>
+<div class="play-links">
+<a class="start" href="#mummu"><svg aria-hidden="true" viewBox="0 0 32 32"><path fill="white" stroke="#8a5512" stroke-width="2" d="M2 6Q10 2 16 7Q22 2 30 6V27Q22 24 16 29Q10 24 2 27Z M16 7V28"/></svg><span id="book-link">그림책 보기</span></a>
+<a class="animal-link" href="#animal"><img alt="" width="26" height="26" src="images/noto/emoji_u1f42f.png">동물 만나기</a>
+</div>
+</div>
+<div class="trail">
+<svg class="pathway" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+<defs><linearGradient id="sand" x2="0" y2="1"><stop stop-color="#fff1b6"/><stop offset="1" stop-color="#ffcf76"/></linearGradient></defs>
+<path fill="url(#sand)" d="M29 0C90 12 -6 26 42 41C68 54 46 69 27 82L-10 100H68L73 82C84 69 92 54 58 41C6 26 98 12 31 0Z"/>
+<path fill="#efaf57" opacity=".62" d="M42 41C68 54 46 69 27 82L-10 100H-4L31 82C50 69 69 54 42 41"/>
+<g fill="#fff2bf"><ellipse cx="47" cy="40" rx="1.4" ry=".7"/><ellipse cx="62" cy="56" rx="2" ry=".9"/><ellipse cx="52" cy="73" rx="2.6" ry="1.1"/><ellipse cx="14" cy="94" rx="3" ry="1.4"/></g>
+</svg>
+<button type="button" class="puppy" aria-label="멈무 다시 달리기">
+<svg viewBox="0 0 720 460" aria-hidden="true">
+<defs>
+<linearGradient id="gold" x2=".35" y2="1"><stop stop-color="#ffce53"/><stop offset=".44" stop-color="#ff9730"/><stop offset="1" stop-color="#e66422"/></linearGradient>
+<linearGradient id="ear" x2=".25" y2="1"><stop stop-color="#ffad32"/><stop offset=".6" stop-color="#f77519"/><stop offset="1" stop-color="#c04619"/></linearGradient>
+<linearGradient id="cream" x2="0" y2="1"><stop stop-color="#fffce4"/><stop offset="1" stop-color="#ffd092"/></linearGradient>
+<g id="fly" stroke="#362139" stroke-width="5" stroke-linejoin="round">
+<path fill="currentColor" d="M0 0Q-54 -14 -75 -78Q-79 -112 -46 -87Q-8 -58 0 0M-7 -3Q-86 -63 -59 -3Q-36 34 -7 -3M0 0Q-14 -102 24 -78Q39 -62 0 0Z"/>
+<path fill="none" stroke-width="2" d="M-3 -2L-62 -72M-3 -2L-61 -48M-8 -4L-55 -9M0 1Q-1 -24 19 -28M0 1Q16 -22 29 -16"/>
+<path stroke-linecap="round" d="M-7 10L5 -5"/>
+<g fill="white" stroke="none"><circle cx="-65" cy="-81" r="4"/><circle cx="-58" cy="-67" r="3"/><circle cx="-52" cy="1" r="4"/><circle cx="18" cy="-68" r="4"/></g>
+</g>
+</defs>
+<g fill="none" stroke="white" opacity=".76" stroke-width="2">
+<path d="M190 256C-17 240 79 127 106 178S-49 167 71 80"/>
+<path d="M228 230Q124 208 146 165T214 144M580 229Q636 192 710 196"/>
+</g>
+<use href="#fly" color="#ffad19" transform="translate(177 128) rotate(-14) scale(.88)"/>
+<use class="blue" href="#fly" color="#19bafb" transform="translate(607 86) rotate(32) scale(-.92 .92)"/>
+<ellipse class="shade" cx="350" cy="422" rx="212" ry="14" fill="#557722" opacity=".35"/>
+<g class="facing"><g class="runner"><g class="bounce">
+<path class="tail" fill="url(#gold)" d="M205 276Q112 268 35 173C93 190 106 239 214 242Z"/>
+<path class="hind far" fill="#b64920" d="M300 311Q237 357 187 365C167 370 163 388 178 399Q199 410 226 384L333 345Z"/>
+<path class="paw far" fill="#f2ae67" d="M405 228Q472 229 525 239C592 220 593 274 558 273L435 282Z"/>
+<path fill="url(#gold)" d="M381 154Q349 235 257 229C145 211 126 299 185 339Q218 360 266 337Q423 407 464 271Q477 228 450 178Z"/>
+<path fill="url(#cream)" d="M415 191Q421 270 354 316Q323 337 252 331C417 412 509 272 450 174Z"/>
+<path class="hind near" fill="url(#gold)" d="M244 249Q191 223 157 296Q144 330 102 350C68 361 85 402 110 392Q131 387 163 348Q266 343 244 249Z"/>
+<path class="paw near" fill="url(#gold)" d="M357 226C303 268 370 313 427 301L476 325L500 300L420 257Q390 209 357 226Z"/>
+<path class="paw near" fill="url(#cream)" d="M410 269Q453 256 507 296C541 325 506 342 490 331Q470 335 452 309Z"/>
+<g class="head">
+<path fill="url(#gold)" d="M354 146C339 66 443 26 488 82Q504 96 506 121L545 127Q560 212 461 216Q360 217 354 146Z"/>
+<path fill="url(#cream)" d="M435 59Q491 55 509 112L554 108Q567 150 520 168Q561 193 521 207Q455 230 437 187Q493 165 487 122Q479 77 435 59Z"/>
+<path fill="#4b2025" d="M467 157Q519 161 550 128Q549 151 521 162L536 183Q491 204 467 157"/>
+<path fill="#ff8182" d="M483 177Q507 161 535 183Q508 195 483 177"/>
+<path fill="#fff3cd" d="M465 146Q489 109 536 108L553 126Q513 168 465 146"/>
+<path fill="#40202a" d="M526 111Q562 90 560 118Q557 143 537 130Q526 124 526 111"/>
+<ellipse cx="544" cy="111" rx="8" ry="3" fill="#986064"/>
+<path fill="white" d="M431 126Q450 74 474 122Q448 138 431 126"/>
+<ellipse cx="455" cy="115" rx="15" ry="18" fill="#351d2a"/><circle cx="462" cy="108" r="5" fill="white"/>
+<path fill="#903f1c" d="M420 101Q430 75 453 89Q433 88 420 101"/>
+<ellipse cx="438" cy="144" rx="14" ry="7" fill="#ff8751"/>
+<path class="flop" fill="url(#ear)" d="M395 85C341 50 334 131 250 111Q272 139 293 144L282 147C363 237 427 145 395 85"/>
+</g></g></g></g>
+</svg>
+</button></div></section>
+</div>
+<!--members-->
+</main>
+</body></html>
