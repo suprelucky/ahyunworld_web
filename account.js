@@ -139,23 +139,46 @@ async function authRequest(route, data = {}) {
 const quickLogin=byId('quick-login')
 const loginError=byId('login-error')
 const joinButton=byId('member-join')
-if(session){
-  for(const input of quickLogin.querySelectorAll('input'))input.readOnly=false
-}else{
-  for(const input of quickLogin.querySelectorAll('input')){
-    input.readOnly=true
-    input.title='회원센터에서 로그인'
-    input.onclick=()=>location.assign(centerUrl+'?next=home')
-  }
-  if(location.hash==='#login') location.replace(centerUrl+'?next=home')
-}
 const memberPages=['#mummu','#animal','#ghibli']
-let centerId=null, centerAdmin=false
+const offlineLogin='현재 이 사이트에서는 로그인할 수 없습니다. 회원 서버 연결이 필요합니다.'
+let loginTarget='#home'
+function focusLandingLogin(message=''){
+  quickLogin.elements.uid.focus()
+  loginError.textContent=session?message:offlineLogin
+}
+async function findLocalLanding(){
+  if(location.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(location.hostname))return
+  for(const port of [8000,8001,8002]){
+    const base='http://127.0.0.1:'+port
+    if(location.origin===base)continue
+    try{
+      const response=await fetch(base+'/auth/ready',{method:'HEAD',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(1200)})
+      if(response.status===204 && response.headers.get('X-Ahyun-App')==='ahyunworld_web'){
+        location.replace(base+'/'+(loginTarget==='#home'?'#login':loginTarget))
+        return
+      }
+    }catch{}
+  }
+}
+for(const input of quickLogin.querySelectorAll('input')){
+  input.readOnly=!session
+  if(!session){
+    input.setAttribute('aria-describedby','login-error')
+    input.onfocus=input.onclick=()=>{loginError.textContent=offlineLogin}
+  }
+}
+if(!session)findLocalLanding()
+document.addEventListener('pointerdown',event=>{
+  if(!quickLogin.contains(event.target))loginError.textContent=''
+})
+quickLogin.addEventListener('keydown',event=>{
+  if(event.key==='Escape')loginError.textContent=''
+})
+let centerAdmin=false
 function showSession(active, admin=false, center=null, canManage=false) {
   centerAdmin=canManage
   byId('open-directory').hidden = !admin
   signedIn = active
-  centerId = center
   quickLogin.classList.toggle('authenticated',active)
   for(const input of quickLogin.querySelectorAll('input'))input.disabled=active
   access.textContent = active ? '로그아웃' : '로그인'
@@ -164,9 +187,12 @@ function showSession(active, admin=false, center=null, canManage=false) {
 }
 joinButton.onclick=()=>location.assign(centerAdmin?'admin.html':centerUrl+(signedIn?'':'?join'))
 function requireLogin(){
-  if(memberPages.includes(location.hash)){
-    location.replace(centerUrl+'?next='+location.hash.slice(1))
-  }
+  if(location.hash==='#home')loginTarget='#home'
+  const requested=memberPages.includes(location.hash)
+  if(!requested && location.hash!=='#login')return
+  loginTarget=requested?location.hash:'#home'
+  history.replaceState(null,'',location.pathname+location.search+'#home')
+  focusLandingLogin(requested?'로그인하면 선택한 페이지가 열립니다.':'')
 }
 if(!byId('mummu')){
   window.addEventListener('hashchange',requireLogin)
@@ -192,11 +218,12 @@ quickLogin.oninput=()=>{loginError.textContent=''}
 quickLogin.onsubmit = async event => {
   event.preventDefault()
   if(!signedIn){
-    if(!session)return location.assign(centerUrl+'?next=home')
+    if(!session)return focusLandingLogin()
+    if(access.disabled)return
     const id=quickLogin.elements.uid.value.trim().toLowerCase()
     const password=quickLogin.elements.current.value
     const post=async body=>{
-      const response=await fetch('/auth/center',{method:'POST',headers:{'Content-Type':'application/json','X-Session':session},body:JSON.stringify(body)})
+      const response=await fetch('/auth/center',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-Session':session},body:JSON.stringify(body)})
       if(!response.ok)throw Error()
       return response.json()
     }
@@ -204,19 +231,20 @@ quickLogin.onsubmit = async event => {
     access.disabled=true
     try{
       const result=await post({action:'signin',id,password})
-      const success=!result.error
-      if(success)return location.replace('index.html?welcome#home')
-      loginError.textContent=result.error
+      if(!result.error && typeof result.centerAdmin==='boolean'){
+        quickLogin.reset()
+        return location.replace('index.html?welcome'+loginTarget)
+      }
+      loginError.textContent=result.error || '로그인 결과를 확인하지 못했습니다. 새로고침 후 다시 시도해 주세요.'
       quickLogin.elements.current.select()
     }catch{loginError.textContent='서버 연결을 확인하고 새로고침해 주세요.'}
     finally{access.disabled=false}
     return
   }
-  if(centerId)return location.assign(centerUrl+'?logout')
   try {
     await authRequest('logout')
     location.replace('index.html')
-  } catch(error){ alert(error.message) }
+  } catch(error){ loginError.textContent=error.message }
 }
 byId('member-close').onclick = ()=>membership.close()
 membership.onclose = ()=>memberForm.reset()
@@ -242,7 +270,7 @@ if(session){
   authRequest('me').then(result=>showSession(result.loggedIn,result.admin,result.center,result.centerAdmin))
     .catch(()=>showSession(false)).finally(()=>{
       access.disabled=false
-      if(location.hash==='#login'){
+      if(location.hash==='#legacy-login'){
         history.replaceState(null,'',location.pathname+'#home')
         if(!signedIn){
           showLegacyLogin()
