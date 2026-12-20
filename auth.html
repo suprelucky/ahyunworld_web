@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; media-src 'self'; connect-src 'self' http://127.0.0.1:8000 http://127.0.0.1:8001 http://127.0.0.1:8002; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'">
 <!--session-->
 <title>AHYUN 회원센터</title>
 <style>
@@ -75,14 +75,27 @@ body.autumn{isolation:isolate;background:#9bc6ec}
 #soundtrack a{color:inherit;text-decoration:none}
 #soundtrack a:hover,#soundtrack a:focus-visible{text-decoration:underline}
 .autumn #soundtrack,.find-account #soundtrack{color:#fffef2e6;text-shadow:0 1px 4px #172e3d,0 0 8px #172e3d99}
+
+.policy-link{display:block;margin:16px auto;text-align:center;font-size:14px;color:#195841;width:fit-content;background:#fffffff2;border-radius:16px;padding:6px 12px}
+.notice{background:#eff8f3;padding:16px;border:1px solid #cce6d8;border-radius:14px;margin:16px 0;font-size:14px;overflow-wrap:anywhere}
+.notice p{margin:6px 0;color:#305a49}
+.notice a{color:#00673e;text-decoration:underline}
+.notice label{margin:12px 0 0}
+.agree{display:flex;align-items:flex-start;gap:9px;cursor:pointer}
+.agree input[type=checkbox]{flex:none;width:19px;height:19px;min-height:0;padding:0;margin:2px 0;accent-color:#007439}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+fieldset[disabled]{opacity:.6}
+button:disabled{cursor:default;opacity:.6}
+#delete-account button{background:#a53e32}
+output{display:block;overflow-wrap:anywhere}
 </style>
 </head>
 <body>
 <div id="welcome" role="status" aria-live="polite"></div>
 <header><a href="index.html" style="text-decoration:none"><strong>AHYUN</strong> 홈</a><small>회원센터</small></header>
-<main><section><div id="panel"></div><div id="msg" role="status"></div>
+<main><section><div hidden class="notice" role="status" id="connection"></div><div id="panel"></div><div id="msg" role="status"></div>
 <a class="back-login" href="auth.html?next=home" hidden><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m7-7-7 7 7 7"/></svg>로그인으로 돌아가기</a></section>
-<p style="text-align:center"><a href="index.html#login">기존 서버 계정 로그인</a></p><footer></footer>
+<p style="text-align:center"><a href="index.html#login">기존 서버 계정 로그인</a></p><a class="policy-link" href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침 ↗</a><footer></footer>
 <div id="soundtrack" hidden>
 <audio preload="auto" hidden></audio>
 <a id="credit" target="_blank" rel="noopener noreferrer"></a> · Kevin MacLeod<br>
@@ -139,11 +152,37 @@ function setView(mode){
 }
 window.addEventListener('pagehide',()=>piano.pause())
 document.querySelector('main > p').hidden=!session
+const connection=document.querySelector('#connection')
+function preview(form){
+  if(session)return
+  for(const el of form.elements)el.disabled=true
+  connection.hidden=false
+  connection.textContent='회원 서비스 준비 중입니다. 지금은 양식만 볼 수 있어요.'
+}
+async function connectLocal(){
+  if(session || location.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(location.hostname))return
+  for(const port of [8000,8001,8002]){
+    const base='http://127.0.0.1:'+port
+    if(location.origin===base)continue
+    try{
+      const response=await fetch(base+'/auth/ready',{method:'HEAD',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(1200)})
+      if(response.status!==204 || response.headers.get('X-Ahyun-App')!=='ahyunworld_web')continue
+      const url=new URL('/auth.html',base)
+      if(query.has('join'))url.searchParams.set('join','')
+      if(['id','password'].includes(query.get('find')))url.searchParams.set('find',query.get('find'))
+      if(['home','mummu','animal','ghibli'].includes(destination))url.searchParams.set('next',destination)
+      location.replace(url.href)
+      return
+    }catch{}
+  }
+}
+const policyVersion='2026-12-21'
 const passwordRule=/^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9])[!-~]{9,24}$/
 async function api(body){
-  if(!session)throw Error('회원 서버에 연결되지 않아 요청을 처리할 수 없습니다.')
-  const response=await fetch('/auth/center',{method:'POST',headers:{'Content-Type':'application/json','X-Session':session},body:JSON.stringify(body)})
-  if(response.status===403)throw Error('접근 권한이 없습니다. 다시 로그인하세요.')
+  if(!session)throw Error('회원 서비스 준비 중입니다.')
+  const response=await fetch('/auth/center',{method:'POST',headers:{'Content-Type':'application/json','X-Session':session},body:JSON.stringify(body),redirect:'error'}).catch(()=>null)
+  if(!response)throw Error('연결이 끊겼습니다. 새로고침한 뒤 처리 결과를 확인해 주세요.')
+  if(response.status===403)throw Error('세션 또는 권한을 확인할 수 없습니다. 새로고침 후 다시 로그인해 주세요.')
   if(!response.ok)throw Error('회원센터를 다시 열어 주세요.')
   const result=await response.json()
   if(result.error)throw Error(result.error)
@@ -155,6 +194,7 @@ function recovery(mode){
   msg.textContent=''
   panel.innerHTML='<h1>'+(idOnly?'ID 찾기':'비밀번호 찾기')+'</h1><p>가입할 때 등록한 이메일로 인증하세요.</p><form><label>이메일<input name="email" type="email" required maxlength="254"></label><button>인증번호 받기</button></form>'
   const form=panel.querySelector('form')
+  preview(form)
   let email
   form.onsubmit=async event=>{
     event.preventDefault()
@@ -238,14 +278,29 @@ function screen(mode='login',notice=''){
   const join=mode==='join', change=mode==='change'
   const title=join?'회원가입':change?'비밀번호 변경':'로그인'
   panel.innerHTML='<h1>'+title+'</h1><p></p><form>'+
-    (join?`<div class="identity">${field('아이디','uid','username')}<button type="button" id="checkId">중복 확인</button></div>
+    (join?`<label>가입하는 분의 나이<select name="ageGroup" required>
+      <option value="">선택해 주세요</option><option value="14plus">만 14세 이상</option><option value="under14">만 14세 미만</option>
+      </select></label>
+      <div class="notice"><b>개인정보 수집·이용 안내</b>
+      <p>가입 심사, 로그인, 계정 복구와 회원 관리를 위해 아이디, 비밀번호(해시), 이름 또는 별명, 이메일, 연령 구분, 동의 시각과 버전을 사용합니다.</p>
+      <p>만 14세 미만은 법정대리인 이메일, 확인 시각과 서면 접수번호도 사용합니다. 동의서에는 대리인 이름·관계·서명을 기록합니다.</p>
+      <p>가입 거절·신청 취소·탈퇴 시까지 보관합니다. 미승인 신규 신청은 30일 후 삭제합니다. 동의하지 않으면 가입할 수 없습니다.</p>
+      <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침 보기 ↗</a>
+      <label class="agree"><input type="checkbox" name="agree" required> [필수] 개인정보 수집·이용에 동의합니다.</label></div>
+      <div class="notice" id="guardian" hidden>
+      <b>보호자와 함께 해 주세요</b>
+      <p>이름이나 아이디는 아직 쓰지 마세요. 법정대리인이 <a href="privacy.html#guardian" target="_blank" rel="noopener">서면 동의 절차</a>를 마친 뒤 확인 코드를 받아야 해요.</p>
+      <label>법정대리인 이메일<input type="email" name="guardianEmail" autocomplete="off" maxlength="254"></label>
+      <label>확인 코드<input name="guardianCode" autocomplete="off" maxlength="64"></label>
+      <button type="button" id="verify-guardian">법정대리인 확인</button><output id="guardian-status"></output></div>
+      <fieldset id="join-fields" disabled><div class="identity">${field('아이디','uid','username')}<button type="button" id="checkId">중복 확인</button></div>
       <small role="status" id="availability"></small>`:change?'':field('아이디','uid','username'))+
     (join?'':field(change?'현재 비밀번호':'비밀번호','current','current-password'))+
     (mode==='login'?'':field(change?'새 비밀번호':'비밀번호','pw')+field('비밀번호 확인','repeat'))+
     (join?`
-      <label>이름<input required name="fullName" autocomplete="name" maxlength="60" placeholder="홍길동"></label>
+      <label>이름 또는 별명<input required name="fullName" autocomplete="off" maxlength="60" placeholder="별명을 사용해도 됩니다"></label>
       <label>이메일 주소<input required type="email" name="email" autocomplete="email" maxlength="254" placeholder="member@example.com"></label>
-      <small>${session?'입력한 정보는 서버에 저장되며 관리자가 조회할 수 있습니다. 가상 정보만 입력하세요.':'미리보기에서는 입력한 정보가 전송되거나 저장되지 않습니다.'}</small>`:'')+
+      </fieldset><small>${session?'관리자가 가입을 승인한 뒤 이용할 수 있습니다.':'실제 개인정보나 비밀번호를 입력하지 마세요.'}</small>`:'')+
     '<button>'+title+'</button></form><nav><button>'+(join?'로그인으로 돌아가기':change?'취소':'회원가입')+'</button></nav>'
   panel.querySelector('p').textContent=change?'변경 후 다시 로그인해 주세요.':join?'아이디는 영문과 숫자를 모두 포함해 8자 이상 입력하세요. 가입 승인 후 로그인할 수 있습니다.':'아현 회원 계정으로 로그인하세요.'
   panel.querySelector('nav button').onclick=()=>change?home():screen(join?'login':'join')
@@ -254,13 +309,23 @@ function screen(mode='login',notice=''){
     panel.querySelector('nav').append(button('ID 찾기',()=>recovery('id')),button('비밀번호 찾기',()=>recovery('password')))
     form.elements.uid.addEventListener('input',()=>{msg.textContent=''})
   }
+  function consentData(){
+    const f=form.elements
+    const data={version:policyVersion,ageGroup:f.ageGroup.value,consent:f.agree.checked}
+    if(data.ageGroup==='under14'){
+      data.guardianCode=f.guardianCode.value.trim()
+      data.email=f.guardianEmail.value.trim()
+    }
+    return data
+  }
   async function checkIdentity(){
+    if(form.querySelector('#join-fields').disabled)return false
     const uid=form.elements.uid.value.trim()
     const result=form.querySelector('#availability')
     const invalid=!/^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{8,}$/.test(uid)
     let duplicate=false
     if(!invalid){
-      try{duplicate=!(await api({action:'availability',id:uid.toLowerCase()})).available}
+      try{duplicate=!(await api({action:'availability',id:uid.toLowerCase(),...consentData()})).available}
       catch(e){msg.textContent=e.message;return false}
       if(!form.isConnected || uid!==form.elements.uid.value.trim())return false
     }
@@ -271,16 +336,61 @@ function screen(mode='login',notice=''){
     return !invalid && !duplicate
   }
   if(join){
+    const f=form.elements
+    const status=form.querySelector('#guardian-status')
+    const verify=form.querySelector('#verify-guardian')
+    let confirmed=false
+    function syncJoin(){
+      const child=f.ageGroup.value==='under14'
+      form.querySelector('#guardian').hidden=!child
+      f.guardianEmail.disabled=f.guardianCode.disabled=!child
+      verify.disabled=!f.agree.checked || confirmed
+      const locked=!f.agree.checked || !f.ageGroup.value || (child && !confirmed)
+      form.querySelector('#join-fields').disabled=locked
+      form.querySelector(':scope > button').disabled=locked
+      f.email.readOnly=child
+      if(child)f.email.value=confirmed?f.guardianEmail.value.trim():''
+    }
+    function invalidate(){
+      confirmed=false
+      status.textContent=''
+      msg.textContent=''
+      syncJoin()
+    }
+    f.ageGroup.onchange=()=>{
+      for(const input of form.querySelectorAll('input:not([type=checkbox])'))input.value=''
+      f.agree.checked=false
+      invalidate()
+    }
+    f.agree.onchange=invalidate
+    f.guardianEmail.oninput=f.guardianCode.oninput=invalidate
+    verify.onclick=async()=>{
+      const data=consentData()
+      if(!data.email || !f.guardianEmail.reportValidity() || !data.guardianCode){
+        status.textContent='법정대리인의 이메일과 코드를 입력하세요.'
+        return
+      }
+      verify.disabled=true
+      try{
+        await api({action:'guardianCheck',...data})
+        if(JSON.stringify(data)!==JSON.stringify(consentData()))return
+        confirmed=true
+        status.textContent='확인이 끝났어요. 가입 정보를 입력하세요.'
+      }catch(error){status.textContent=error.message}
+      finally{syncJoin()}
+    }
+    syncJoin()
     form.querySelector('#checkId').onclick=checkIdentity
     form.elements.uid.oninput=()=>{form.querySelector('#availability').textContent=''}
   }
   bindVisibility(form)
+  preview(form)
   form.onsubmit=async e=>{
     e.preventDefault()
     msg.textContent=''
     const {uid,current,pw,repeat,fullName,email}=Object.fromEntries(new FormData(form))
     const id=change?me:uid.trim().toLowerCase()
-    if(join && !await checkIdentity())return
+    if(join && form.querySelector('#join-fields').disabled)return
     if(pw && pw.toLowerCase()===id)return msg.textContent='아이디와 다른 비밀번호를 사용하세요.'
     if((join || change) && !passwordRule.test(pw))
       return msg.textContent='비밀번호는 영문, 숫자, 특수문자를 모두 포함한 9~24자여야 합니다. 공백 없이 영문 키보드로 입력하세요.'
@@ -290,7 +400,7 @@ function screen(mode='login',notice=''){
     try{
       if(change && current===pw)return msg.textContent='현재 비밀번호와 다른 새 비밀번호를 입력하세요.'
       if(join){
-        await api({action:'enroll',id,password:pw,fullName:fullName.trim(),email})
+        await api({action:'enroll',id,password:pw,fullName:fullName.trim(),email,...consentData()})
         screen('login','가입 신청이 접수되었습니다. 관리자 승인 후 로그인하세요.')
       }else if(change){
         await api({action:'update',id,current,password:pw})
@@ -332,6 +442,12 @@ function profileView(user,title){
   const info=user.profile
   box.querySelector('p').textContent=info?
     `이름 · ${info.fullName}\n이메일 · ${info.email}`:'등록된 회원 정보가 없습니다.'
+  if(user.policy){
+    const record=document.createElement('p')
+    record.textContent='동의 버전 '+user.policy+' · '+new Date(user.accepted*1000).toLocaleString('ko-KR')+
+      (user.receipt?' · 법정대리인 확인 서면 '+user.receipt:' · 만 14세 이상')
+    box.append(record)
+  }
   return box
 }
 async function home(){
@@ -352,16 +468,31 @@ async function home(){
   panel.querySelector('#exit').onclick=()=>logout('로그아웃')
   panel.append(profileView(account,'내 회원 정보'))
   if(!account.admin){
-    if(account.withdraw)return panel.insertAdjacentHTML('beforeend','<p>탈퇴 승인 대기 중입니다.</p>')
-    panel.append(button('회원 탈퇴 신청',async()=>{
-      if(!confirm('승인 시 회원 정보가 삭제됩니다. 탈퇴를 신청할까요?'))return
-      try{await api({action:'withdraw',id:me})}
-      catch(e){msg.textContent=e.message;return}
-      home()
-    }))
+    panel.insertAdjacentHTML('beforeend',`
+      <details><summary>회원 탈퇴 및 개인정보 삭제</summary>
+      <p>비밀번호 확인 후 즉시 계정, 이름, 이메일, 동의 기록, 복구 권한과 모든 로그인 세션을 삭제합니다. 복구할 수 없습니다.</p>
+      <form id="delete-account"><label>현재 비밀번호<input type="password" name="password" required autocomplete="current-password"></label>
+      <label class="agree"><input type="checkbox" required> 계정과 개인정보 삭제에 동의합니다.</label>
+      <button>탈퇴하고 개인정보 삭제</button></form></details>`)
+    const erase=panel.querySelector('#delete-account')
+    erase.onsubmit=async event=>{
+      event.preventDefault()
+      if(!confirm('정말 탈퇴하시겠어요? 삭제한 계정은 복구할 수 없습니다.'))return
+      try{
+        await api({action:'withdraw',id:me,password:erase.elements.password.value,confirm:true})
+        end('탈퇴가 완료되었습니다. 회원 서버에서 계정과 개인정보를 삭제했습니다.')
+      }catch(e){msg.textContent=e.message}
+      finally{erase.reset()}
+    }
     return
   }
   panel.insertAdjacentHTML('beforeend',`
+    <details class="notice"><summary>법정대리인 서면 확인 및 코드 발급</summary>
+    <form id="issue-guardian">
+    <p>법정대리인을 직접 만나 신원과 관계를 확인하고 <a href="privacy.html#guardian" target="_blank" rel="noopener">서명된 동의서</a>를 받은 뒤 발급하세요. 신분증 사본은 보관하지 마세요.</p>
+    <label>법정대리인 이메일<input required type="email" name="email" maxlength="254"></label>
+    <label class="agree"><input type="checkbox" required name="verified">신원·관계 및 법정대리인의 서명 동의를 확인했습니다.</label>
+    <button>일회용 코드 발급</button><output></output></form></details>
     <h2>회원 관리 · 회원 명부 (${db.users.length}명)</h2>
     <p>가입 승인 대기 ${db.users.filter(u=>u.pending).length}명 · 탈퇴 신청 ${db.users.filter(u=>u.withdraw).length}명</p>
     <label>회원 검색<input type="search" id="findUser" placeholder="아이디 또는 이름" autocomplete="off"></label>
@@ -370,6 +501,20 @@ async function home(){
     <button id="reloadMembers">명부 새로고침</button>
     <details><summary>가입 · 탈퇴 승인 절차</summary><p>접수된 아이디를 펼쳐 회원 정보를 확인한 후 승인, 대기 또는 거부를 선택하세요. 대기 건은 나중에 다시 처리할 수 있습니다. 가입 거부와 탈퇴 승인은 계정 정보를 삭제합니다.</p></details>
     <div id="members"></div>`)
+  const issue=panel.querySelector('#issue-guardian')
+  issue.onsubmit=async event=>{
+    event.preventDefault()
+    const result=issue.querySelector('output')
+    const submit=issue.querySelector('button')
+    submit.disabled=true
+    try{
+      const invite=await api({action:'guardianInvite',email:issue.elements.email.value,
+        version:policyVersion,verified:issue.elements.verified.checked})
+      issue.reset()
+      result.textContent='서면에 접수번호 '+invite.receipt+' 기록 후 법정대리인에게 직접 전달하세요. 24시간 유효 코드 '+invite.code
+    }catch(e){result.textContent=e.message}
+    finally{submit.disabled=false}
+  }
   document.querySelector('#reloadMembers').onclick=home
   for(const u of db.users){
     const row=document.createElement('article')
@@ -378,6 +523,14 @@ async function home(){
     row.append(profileView(u,u.id+' · '+status))
     if(!u.admin){
       const actions=request?[request+' 승인',request+' 대기',request+' 거부']:[u.blocked?'정지 해제':'이용 정지']
+      row.append(button('본인·법정대리인 삭제 요청',async()=>{
+        if(!confirm('신청인의 신원과 권한 및 삭제 요청을 확인했나요? 법정대리인은 관계도 확인해야 합니다.'))return
+        if(prompt('복구할 수 없습니다. 삭제할 회원 아이디를 직접 입력하세요.')!==u.id)return
+        try{
+          await api({action:'moderate',id:u.id,decision:'삭제 요청 이행',identityChecked:true,revision:u.revision})
+          await home()
+        }catch(e){msg.textContent=e.message}
+      }))
       for(const action of actions)row.append(button(action,async()=>{
         if(!confirm(u.id+' · '+action+' 처리할까요?'+(['탈퇴 승인','가입 거부'].includes(action)?' 계정 정보가 삭제됩니다.':'')))return
         try{await api({action:'moderate',id:u.id,decision:action,revision:u.revision})}
@@ -445,6 +598,7 @@ if(session){
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)verifyManager()})
 }
 start()
+connectLocal()
 window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()})
 if(session){
   document.querySelector('footer').textContent='이름과 이메일은 서버에 암호화해 저장됩니다.'

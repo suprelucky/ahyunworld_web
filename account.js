@@ -139,7 +139,9 @@ async function authRequest(route, data = {}) {
 const quickLogin=byId('quick-login')
 const loginError=byId('login-error')
 const joinButton=byId('member-join')
-if(!session){
+if(session){
+  for(const input of quickLogin.querySelectorAll('input'))input.readOnly=false
+}else{
   for(const input of quickLogin.querySelectorAll('input')){
     input.readOnly=true
     input.title='회원센터에서 로그인'

@@ -539,3 +539,5 @@ button:disabled{cursor:wait;opacity:.65}
 
 #welcome{position:fixed;z-index:1000;bottom:clamp(20px,6vh,60px);left:50%;transform:translateX(-50%);border-radius:24px;background:#08694c;color:white;padding:12px 22px;box-shadow:0 5px 20px #14362630;white-space:nowrap;font:700 16px/1.5 system-ui,sans-serif;pointer-events:none}
 #welcome:empty{display:none}
+
+.privacy-link{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:12px;z-index:14;padding:6px 12px;background:#fffffff2;color:#215444;border-radius:18px;font:600 13px/1.5 system-ui,sans-serif;text-decoration:underline;text-underline-offset:3px}

@@ -29,8 +29,8 @@
 </svg>Ahyun's World</a>
 <div class="tabs"><a href="#home" aria-current="page">처음</a><a href="#mummu">멈무놀이터</a><a href="#animal">동물과 친해지기</a><a href="#ghibli">지브리 만화극장</a></div>
 <form class="account-actions" id="quick-login" method="post" action="/auth/center" aria-label="로그인">
-<input name="uid" aria-label="아이디" placeholder="ID" autocomplete="username" autocapitalize="none" required>
-<input name="current" aria-label="비밀번호" placeholder="Password" type="password" autocomplete="current-password" required>
+<input readonly name="uid" aria-label="아이디" placeholder="ID" autocomplete="username" autocapitalize="none" required>
+<input readonly name="current" aria-label="비밀번호" placeholder="Password" type="password" autocomplete="current-password" required>
 <button id="member-access" type="submit">로그인</button>
 <div class="account-links">
 <a href="auth.html?find=id">ID 찾기</a>
@@ -147,5 +147,6 @@
 </button></div></section>
 </div>
 <!--members-->
+<a class="privacy-link" href="privacy.html">개인정보 처리방침</a>
 </main>
 </body></html>
