@@ -123,16 +123,15 @@ const switchMember = byId('member-switch')
 const feedback = memberForm.querySelector('[role=status]')
 let signedIn = false
 
-const loginHome = 'http://127.0.0.1:8000/'
-const staticPreview = location.protocol === 'file:' ||
-  (['localhost','127.0.0.1'].includes(location.hostname) && location.port === '5500')
+const session = document.querySelector('meta[name=session]')?.content
+const centerUrl = 'auth.html'
 async function authRequest(route, data = {}) {
-  if(staticPreview) throw Error('로그인 전용 서버에서 이용하세요.')
+  if(!session) throw Error('회원센터에서 진행해 주세요.')
   const response = await fetch('/auth/'+route, {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)
   }).catch(()=>null)
-  if(!response) throw Error('서버가 응답하지 않습니다. Ahyun.command를 실행한 뒤 다시 시도하세요.')
-  if([404,405,501].includes(response.status)) throw Error('현재 주소에서는 가입할 수 없습니다. Ahyun.command를 실행해 주세요.')
+  if(!response) throw Error('회원 서버가 응답하지 않습니다. 잠시 후 다시 시도해 주세요.')
+  if([404,405,501].includes(response.status)) throw Error('회원 서버에 연결할 수 없습니다. 페이지를 새로고침해 주세요.')
   const result = await response.json().catch(()=>null)
   if(!response?.ok || !result) throw Error(result?.message || '로그인 서버에 연결할 수 없습니다.')
   return result
@@ -140,7 +139,14 @@ async function authRequest(route, data = {}) {
 const quickLogin=byId('quick-login')
 const loginError=byId('login-error')
 const joinButton=byId('member-join')
-const centerUrl=staticPreview ? loginHome+'auth.html' : 'auth.html'
+if(!session){
+  for(const input of quickLogin.querySelectorAll('input')){
+    input.readOnly=true
+    input.title='회원센터에서 로그인'
+    input.onclick=()=>location.assign(centerUrl+'?next=home')
+  }
+  if(location.hash==='#login') location.replace(centerUrl+'?next=home')
+}
 const memberPages=['#mummu','#animal','#ghibli']
 let centerId=null, centerAdmin=false
 function showSession(active, admin=false, center=null, canManage=false) {
@@ -184,7 +190,6 @@ quickLogin.oninput=()=>{loginError.textContent=''}
 quickLogin.onsubmit = async event => {
   event.preventDefault()
   if(!signedIn){
-    const session=document.querySelector('meta[name=session]')?.content
     if(!session)return location.assign(centerUrl+'?next=home')
     const id=quickLogin.elements.uid.value.trim().toLowerCase()
     const password=quickLogin.elements.current.value
@@ -199,7 +204,7 @@ quickLogin.onsubmit = async event => {
       const result=await post({action:'signin',id,password})
       const success=!result.error
       if(success)return location.replace('index.html?welcome#home')
-      loginError.textContent=/승인 대기|5분 뒤/.test(result.error)?result.error:'아이디, 비밀번호 또는 계정 상태를 확인하세요.'
+      loginError.textContent=result.error
       quickLogin.elements.current.select()
     }catch{loginError.textContent='서버 연결을 확인하고 새로고침해 주세요.'}
     finally{access.disabled=false}
@@ -230,7 +235,7 @@ memberForm.onsubmit = async event => {
     submitMember.disabled = switchMember.disabled = false
   }
 }
-if(!staticPreview){
+if(session){
   access.disabled = true
   authRequest('me').then(result=>showSession(result.loggedIn,result.admin,result.center,result.centerAdmin))
     .catch(()=>showSession(false)).finally(()=>{
