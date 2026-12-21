@@ -41,6 +41,10 @@ def provision(path):
 
 @lru_cache
 def profile_key(path):
+    if os.getenv('AHYUN_DATABASE_URL'):
+        key = os.environ['AHYUN_PROFILE_KEY'].encode('ascii')
+        Fernet(key)
+        return key
     identifier = private_bytes(path.with_name('.key-id')).decode()
     if not re.fullmatch('[a-f0-9]{32}',identifier):
         raise RuntimeError('키 식별자 오류')
@@ -60,6 +64,10 @@ def email_id(value):
     return hmac.new(profile_key(DB), value.encode(), 'sha256').hexdigest()
 
 def connect():
+    if os.getenv('AHYUN_DATABASE_URL'):
+        from postgres_store import Store
+        cipher(DB)
+        return Store()
     DB.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     DB.touch(mode=0o600, exist_ok=True)
     db = sqlite3.connect(DB, timeout=10)
@@ -130,7 +138,7 @@ def password(value, salt=None):
     return salt + ':' + hashlib.pbkdf2_hmac('sha256',value.encode(),salt.encode(),600000).hex()
 
 def active(db, token):
-    return db.execute('SELECT 1 FROM sessions JOIN users USING(id) WHERE approved AND token=? AND sessions.expiry>?',
+    return db.execute('SELECT 1 FROM sessions JOIN users USING(id) WHERE approved=1 AND token=? AND sessions.expiry>?',
                       (digest(token),time.time())).fetchone() is not None
 
 def new_session(db,uid):

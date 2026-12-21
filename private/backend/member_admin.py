@@ -10,7 +10,7 @@ from center_access import ADMIN_ID
 
 
 def members(db):
-    rows = db.execute('SELECT id,approved FROM users WHERE lower(id)<>? ORDER BY rowid DESC',(ADMIN_ID,))
+    rows = db.execute('SELECT id,approved FROM users WHERE lower(id)<>? ORDER BY id DESC',(ADMIN_ID,))
     return {'members':[dict(id=uid,approved=ok) for uid,ok in rows]}
 
 
@@ -18,7 +18,7 @@ def issue_reset(db, uid):
     if uid.lower()==ADMIN_ID or not db.execute('SELECT 1 FROM users WHERE id=?',(uid,)).fetchone():
         raise ValueError('회원 정보를 확인하세요.')
     code = secrets.token_urlsafe(18)
-    db.execute('INSERT OR REPLACE INTO member_reset VALUES(?,?,?)',
+    db.execute('INSERT INTO member_reset VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET proof=excluded.proof,expiry=excluded.expiry',
                (uid,accounts.digest(code),int(time.time())+600))
     return {'code':code}
 
@@ -37,6 +37,8 @@ def reset(db, data):
 
 
 def bootstrap():
+    if os.getenv('AHYUN_DATABASE_URL'):
+        raise SystemExit('Supabase 관리자 승인은 SQL Editor에서 직접 처리하세요.')
     # Only a local operator may approve the first administrator.
     uid = input('관리자 승격 대상 아이디 > ').strip()
     if uid != ADMIN_ID:

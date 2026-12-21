@@ -40,7 +40,7 @@ def directory(db, token, personal=False):
         raise PermissionError('다시 로그인하세요.')
     rows = db.execute("""SELECT id,email,state,admin,name,held,withdraw,revision,age_group,receipt,accepted,version
         FROM center_users JOIN center_profiles USING(id) LEFT JOIN privacy_consent USING(id)
-        WHERE ? OR id=? ORDER BY state='pending' DESC, withdraw DESC, id""",(not personal,actor[0]))
+        WHERE ? OR id=? ORDER BY (state='pending') DESC, withdraw DESC, id""",(not personal,actor[0]))
     return {'me':actor[0], 'users':[
         dict(id=uid,admin=can_manage(uid,role),pending=state=='pending',blocked=state=='blocked',
              held=bool(held),withdraw=bool(withdraw),revision=revision,
@@ -73,7 +73,7 @@ def review(db,token,uid,data):
             state = 'blocked' if decision=='이용 정지' else 'active'
             db.execute('UPDATE center_users SET state=? WHERE id=?',(state,uid))
         db.execute('UPDATE center_profiles SET held=?,withdraw=?,revision=? WHERE id=?',
-                   (decision.endswith(' 대기'),withdraw and decision!='탈퇴 거부',secrets.token_hex(16),uid))
+                   (int(decision.endswith(' 대기')),int(withdraw and decision!='탈퇴 거부'),secrets.token_hex(16),uid))
     if decision in ('가입 거부','탈퇴 승인','이용 정지'):
         db.execute('DELETE FROM center_sessions WHERE id=?',(uid,))
     return {}

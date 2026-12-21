@@ -21,6 +21,11 @@ from unicodedata import normalize
 from urllib.parse import parse_qs, unquote, urlsplit
 
 PROJECT = Path(__file__).resolve().parents[2]
+DB_ERRORS = ()
+if os.getenv('AHYUN_DATABASE_URL'):
+    import psycopg
+    DB_ERRORS = (psycopg.Error,)
+
 RENDER = os.getenv('RENDER') == 'true'
 ROOT = PROJECT / "public" if (PROJECT / "public").is_dir() else PROJECT
 MEMBERS = PROJECT / 'private' / 'members'
@@ -57,6 +62,11 @@ MEMBER_FILES = assets(MEMBERS, {
 
 
 PUBLIC_HOST = (os.getenv('AHYUN_HOST') or (os.getenv('RENDER_EXTERNAL_HOSTNAME','') if RENDER else '')).strip().lower()
+ALLOWED_HOSTS = {PUBLIC_HOST}
+if RENDER:
+    ALLOWED_HOSTS.update({'ahyunworld.com','www.ahyunworld.com'})
+    if os.getenv('RENDER_EXTERNAL_HOSTNAME'):
+        ALLOWED_HOSTS.add(os.environ['RENDER_EXTERNAL_HOSTNAME'].lower())
 if RENDER and not PUBLIC_HOST:
     raise SystemExit('Render hostname missing')
 CONTACT = os.getenv('PRIVACY_CONTACT','').strip()
@@ -66,7 +76,7 @@ def privacy_page():
     if CONTACT:
         if not re.search(r'[^ @]+@[^ @]+[.][^ @]+',CONTACT):
             raise ValueError('개인정보 문의 이메일을 확인하세요.')
-        page = re.sub(r'<p data-contact-pending>.*?</p>',
+        page = re.sub(r'<p data-contact(?:-pending)?>.*?</p>',
                       lambda _: '<p>개인정보 문의 · '+html.escape(CONTACT)+'</p>',page,flags=re.S)
     return page.encode('utf-8')
 
@@ -86,7 +96,7 @@ class Preview(BaseHTTPRequestHandler):
 
     def valid_host(self):
         if PUBLIC_HOST:
-            return (self.headers.get('Host') == PUBLIC_HOST and
+            return (self.headers.get('Host') in ALLOWED_HOSTS and
                     self.headers.get('X-Forwarded-Proto') == 'https')
         return not self.headers.get('X-Forwarded-Proto') and self.headers.get('Host') in (f'{host}:{self.server.server_port}' for host in ('localhost','127.0.0.1'))
 
@@ -122,6 +132,12 @@ class Preview(BaseHTTPRequestHandler):
             return bool(center_access.current(db,token) or accounts.active(db,token))
 
     def do_POST(self):
+        try:
+            self.post_request()
+        except DB_ERRORS:
+            self.auth_response(503,{'error':'회원 저장소에 연결하지 못했습니다.'})
+
+    def post_request(self):
         if ('Transfer-Encoding' in self.headers or
                 any(len(self.headers.get_all(key, [])) > 1 for key in
                     ('Content-Length', 'Content-Type', 'Origin', 'Host', 'X-Session', 'X-Forwarded-Proto')) or
@@ -175,7 +191,16 @@ class Preview(BaseHTTPRequestHandler):
         self.auth_response(401 if route=='login' and 'session' not in result else 200,result)
 
     def do_GET(self):
+        try:
+            self.get_request()
+        except DB_ERRORS:
+            self.send_error(503)
+
+    def get_request(self):
         if self.path == '/healthz':
+            if DB_ERRORS:
+                with closing(accounts.connect()) as db:
+                    db.execute('SELECT 1 FROM center_users LIMIT 1')
             self.send_response(204)
             self.end_headers()
             return
@@ -291,17 +316,18 @@ def maintain():
                 consent.cleanup(db)
             with auth_server.LOCK:
                 auth_server.expire_codes()
-        except (sqlite3.Error,OSError):
+        except (sqlite3.Error,OSError,*DB_ERRORS):
             print('회원 정보 정리 실패. 저장소 상태를 점검하세요.',file=sys.stderr)
         time.sleep(300)
 
 if __name__ == "__main__":
-    if RENDER and not all(os.getenv(k) for k in ('AHYUN_DB','AHYUN_KEY_DIR','AHYUN_ADMIN_ID')):
+    required = ('AHYUN_PROFILE_KEY','AHYUN_ADMIN_ID') if os.getenv('AHYUN_DATABASE_URL') else ('AHYUN_DB','AHYUN_KEY_DIR','AHYUN_ADMIN_ID')
+    if RENDER and not all(os.getenv(k) for k in required):
         raise SystemExit('Render storage and administrator configuration required')
     if PUBLIC_HOST:
         if b'data-contact-pending' in privacy_page():
             raise SystemExit('공개 운영 전에 개인정보 담당자와 문의처를 설정하세요.')
-        if not auth_server.mail_ready():
+        if not auth_server.mail_ready() and not os.getenv('AHYUN_DATABASE_URL'):
             raise SystemExit('공개 운영 전에 인증 메일 설정을 완료하세요.')
     with closing(accounts.connect()) as db, db:
         consent.cleanup(db)
