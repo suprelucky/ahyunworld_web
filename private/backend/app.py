@@ -237,10 +237,9 @@ class Preview(BaseHTTPRequestHandler):
             body = auth_server.render(ROOT/name)
             if name=='index.html' and self.authorized():
                 member_page = MEMBERS/'members.html'
-                content = member_page.read_bytes() if member_page.is_file() else (
-                    '<section id="mummu"><h2>회원 로그인 완료</h2>'
-                    '<p id="animal">내 정보에서 가입 정보를 확인할 수 있습니다.</p>'
-                    '<p id="ghibli">회원 전용 콘텐츠는 준비 중입니다.</p></section>').encode()
+                if not member_page.is_file() or not (MEMBERS/'lab.js').is_file():
+                    return self.send_error(503)
+                content = member_page.read_bytes()
                 body = body.replace(b'<!--members-->',content)
             self.send_response(200)
             self.send_header('X-Ahyun-App', 'ahyunworld_web')

@@ -1,0 +1,87 @@
+<section class="page" id="mummu" aria-label="멈무놀이터" hidden>
+<svg class="sky" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden="true">
+<defs>
+ <path id="spark" d="M0 -28Q3 -4 21 0Q3 3 0 28Q-4 3 -21 0Q-3 -4 0 -28"/>
+ <path id="clouds" d="M0 730V395Q112 365 161 482Q276 437 330 568Q435 547 470 629Q699 567 904 644Q962 548 1070 568Q1105 438 1218 480Q1273 341 1440 372V800H0Z"/>
+</defs>
+<use href="#clouds" fill="#ffffff80" transform="translate(0 -45)"/>
+<use href="#clouds" fill="#fffaf5"/>
+<path fill="#fff" d="M0 580Q100 501 210 646Q330 592 442 701Q689 633 960 710Q1128 601 1220 651Q1307 507 1440 545V800H0Z"/>
+<g fill="#fff">
+<use href="#spark" x="351" y="175"/><use href="#spark" x="975" y="303"/><use href="#spark" x="1266" y="256"/>
+<circle cx="234" cy="350" r="6"/><circle cx="403" cy="366" r="5"/><circle cx="1170" cy="127" r="7"/><circle cx="1044" cy="221" r="4"/>
+</g>
+<g fill="#ffbd35"><use href="#spark" x="480" y="289"/><use href="#spark" x="1088" y="465"/><use href="#spark" x="333" y="528"/></g>
+</svg>
+<svg class="moon" viewBox="0 0 160 194" aria-hidden="true">
+<path stroke="white" stroke-width="3" stroke-dasharray="6 6" d="M72 0v76"/>
+<path fill="#ffce50" stroke="#fff6b6" stroke-width="5" d="M95 65A62 62 0 1 0 145 149Q63 161 95 65Z"/>
+<path d="M35 127q6 8 13 0m11 0q6 8 13 0m-24 11q5 6 11 0" fill="none" stroke="#80453b" stroke-width="3.5" stroke-linecap="round"/>
+<ellipse cx="34" cy="139" rx="8" ry="5" fill="#ff917e"/>
+</svg>
+<div id="book">
+<button id="read" aria-label="이야기 듣기">
+<span id="line" aria-live="polite"></span>
+<svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M15 8q4 4 0 8m3 -11q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+</button>
+<div class="story-stage">
+<button id="back" aria-label="이전 장면"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M31 8 15 24l16 16" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+<button id="scene" aria-label="다음 장면"></button>
+<button id="ahead" aria-label="다음 장면"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 8l16 16-16 16" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</div>
+<button id="counter" aria-label="장면 고르기"></button>
+</div>
+<div class="toybar">
+<button id="library"><svg viewBox="0 0 32 32"><path fill="#9071e9" d="M2 6Q10 2 16 7Q22 2 30 6V27Q22 24 16 29Q10 24 2 27Z"/><path d="M16 7V27" stroke="white" stroke-width="2"/></svg>그림책</button>
+<button id="music" aria-pressed="false"><svg viewBox="0 0 32 32"><path fill="#ed728a" d="M10 6L28 2V23A6 5 0 1 1 24 18V9L14 11V26A6 5 0 1 1 10 21Z"/></svg><span>동요</span></button>
+<button id="quiz"><svg viewBox="0 0 32 32"><path fill="#139b82" d="M3 6H12C7 -2 25 -2 20 6H29V15C20 9 20 26 29 21V30H3Z"/></svg>퀴즈</button>
+</div>
+<dialog id="shelf" aria-label="그림책 목차"><button class="close" aria-label="닫기">×</button>
+<div id="chapters"></div><div id="strip"></div></dialog>
+<audio id="bear-song" preload="none" aria-label="곰 세 마리 동요" src="audio/동요 - 곰세마리 ....mp3"></audio>
+<dialog id="play" aria-label="퀴즈 선택"><button class="close" aria-label="닫기">×</button>
+<div class="cards">
+<button data-game="0"><i>가</i> 한글 놀이 <span>›</span></button>
+<button data-game="1"><i>123</i> 숫자 놀이 <span>›</span></button>
+<button data-game="2"><i>Aa</i> 영어 놀이 <span>›</span></button>
+<button data-game="3"><i>▲</i> 모양 놀이 <span>›</span></button>
+</div></dialog></section>
+<template id="sleep">
+<svg class="nap" viewBox="0 0 520 450" aria-hidden="true">
+<defs><pattern id="quilt" patternUnits="userSpaceOnUse" width="78" height="78" patternTransform="rotate(-15)">
+<path fill="#6ccea1" d="M0 0H78V78H0Z"/><path fill="#a1e6b6" d="M0 0H39V39H0ZM39 39H78V78H39Z"/>
+<path fill="none" stroke="#fff9cd" stroke-width="3" opacity=".8" d="M0 0H78V78H0ZM39 0V78M0 39H78"/></pattern></defs>
+<ellipse cx="255" cy="367" rx="222" ry="24" fill="#c69a91" opacity=".24"/>
+<g stroke="#5a352b" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+<path fill="url(#quilt)" d="M157 318Q127 131 287 118C410 109 482 229 475 329Q461 364 405 348Q305 382 157 318"/>
+<path fill="#fff3c8" d="M176 325C162 201 217 127 298 120Q239 137 229 225L232 330Z"/>
+<path fill="#ffe0ae" d="M108 309Q35 289 52 350Q31 387 161 369H312Q366 366 348 323Q319 290 252 314Z"/>
+<path fill="#ffcb82" d="M98 320Q77 166 205 168Q313 163 305 307C295 353 249 348 188 346Q113 349 98 320"/>
+<path fill="#eba457" d="M138 197C105 132 17 292 68 317Q138 348 138 197ZM273 204Q306 168 335 280C354 339 280 329 275 301Z"/>
+<path fill="#ffc880" d="M116 335C64 360 159 398 166 352Q164 326 133 330M239 331C181 368 297 386 285 346Q271 321 239 331"/>
+<path fill="none" d="M157 266q12 13 25 0m45 0q13 13 25 0M203 296v6m-17 2q9 10 17 -2q10 12 19 0" stroke-width="6"/>
+<path fill="#4a3028" stroke="none" d="M189 286Q195 277 216 284Q224 290 204 300Q187 293 189 286"/>
+</g>
+<g fill="#f69575"><ellipse cx="157" cy="293" rx="15" ry="8"/><ellipse cx="251" cy="293" rx="15" ry="8"/></g>
+<path stroke="#7956b9" stroke-width="9" stroke-linecap="round" fill="none" d="M74 127h25l-25 24h25M111 77h34l-34 33h34M165 17h49l-49 48h49"/>
+</svg>
+</template>
+
+<section class="page" id="animal" aria-label="동물과 친해지기" hidden>
+
+<div class="album" id="animals"></div>
+<div class="actions"><button class="source" aria-label="그림과 배경 출처"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 10v7M12 6v2"/></svg></button><dialog class="sources"><button class="close" aria-label="닫기">×</button><h2>출처</h2><a href="https://www.getyourguide.com/ko-kr/explorer/africa-ttd207845/african-safari-guide/">배경 사진 · GetYourGuide 아프리카 사파리 가이드 ↗</a><br><a href="https://github.com/googlefonts/noto-emoji">동물 그림 · Google Noto Emoji ↗</a> · <a href="images/noto/LICENSE.txt">Apache 2.0</a></dialog></div>
+</section>
+<section class="page" id="ghibli" hidden>
+<h2>지브리 극장</h2>
+<div class="album" id="films"></div>
+<div class="actions"><button class="source">출처</button><dialog class="sources"><button class="close" aria-label="닫기">×</button><h2>출처</h2><div id="studio"></div></dialog></div>
+</section>
+<dialog id="viewer" aria-labelledby="caption">
+<button class="close" aria-label="닫기">×</button><div class="frame"><img id="photo" alt=""><h2 id="caption"></h2></div><p id="hint"></p>
+<div class="controls"><button id="prev" aria-label="이전 사진"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M31 8 15 24l16 16" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="animal-play" hidden></button><button id="listen">이름 듣기</button><button id="forward" aria-label="다음 사진"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 8l16 16-16 16" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
+<div id="reel" role="group" aria-label="장면 고르기" hidden></div>
+<div id="position" aria-live="polite"></div>
+</dialog>
+<dialog aria-labelledby="question"><button class="close" aria-label="닫기">×</button><strong id="step"></strong><h2 id="question"></h2><div id="answers"></div><p id="result" role="status"></p><button id="next" hidden>다음 문제 →</button></dialog>
+<script defer src="lab.js"></script>
