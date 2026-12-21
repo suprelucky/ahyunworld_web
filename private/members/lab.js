@@ -134,24 +134,40 @@ function speakKorean(text, onError) {
   synth.cancel()
   const utterance = new SpeechSynthesisUtterance(text)
   utterance.lang = 'ko-KR'
-  utterance.rate = .85
-  const koreanVoice = synth.getVoices().find(voice => /^ko([-_]|$)/i.test(voice.lang))
-  if (koreanVoice) utterance.voice = koreanVoice
+  utterance.rate = .75
   utterance.onerror = event => {
     if (!['canceled', 'interrupted'].includes(event.error)) onError?.(event.error)
   }
-  let started = false
+  let completed = false
+  let waiting
+  const stopWaiting = () => {
+    completed = true
+    clearTimeout(waiting)
+    synth.removeEventListener('voiceschanged', start)
+  }
+  const fail = () => {
+    stopWaiting()
+    onError?.('korean-voice-unavailable')
+  }
   const start = () => {
-    if (started) return
-    started = true
-    synth.resume()
-    synth.speak(utterance)
+    if (completed) return
+    const koreanVoice = synth.getVoices()
+      .filter(voice => /^ko([-_]|$)/i.test(voice.lang))
+      .sort((a, b) => Number(b.localService) - Number(a.localService))[0]
+    if (!koreanVoice) return
+    stopWaiting()
+    utterance.voice = koreanVoice
+    utterance.lang = koreanVoice.lang || 'ko-KR'
+    setTimeout(() => {
+      if (location.hash === '#animal' || location.hash === '#ghibli' || location.hash === '#mummu') {
+        synth.resume()
+        synth.speak(utterance)
+      }
+    }, 60)
   }
-  if (synth.getVoices().length) setTimeout(start, 60)
-  else {
-    synth.addEventListener('voiceschanged', start, { once: true })
-    setTimeout(start, 600)
-  }
+  synth.addEventListener('voiceschanged', start)
+  waiting = setTimeout(fail, 1500)
+  start()
   return true
 }
 const viewer = get('viewer')
@@ -252,7 +268,7 @@ get('listen').hidden = !window.speechSynthesis
 get('listen').onclick = () => {
   setPlaying(false)
   speakKorean(slides[current][viewer.classList.contains('animal-view') ? 1 : 2], () => {
-    get('position').textContent='한국어 음성을 사용할 수 없어요.'
+    get('position').textContent='한국어 음성을 찾지 못했어요. 기기의 한국어 음성 설정을 확인해 주세요.'
   })
 }
 let navigationId=0
@@ -398,7 +414,7 @@ get('read').onclick=()=>{
   get('bear-song').pause()
   const page=frame
   speakKorean(story[frame].slice(4).join(' '), () => {
-    if(page===frame) get('read').setAttribute('aria-label','한국어 음성 없음')
+    if(page===frame) get('read').setAttribute('aria-label','한국어 음성을 찾지 못했어요. 기기 음성 설정을 확인해 주세요.')
   })
 }
 window.addEventListener('hashchange',()=>window.speechSynthesis?.cancel())
