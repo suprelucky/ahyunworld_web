@@ -1,12 +1,13 @@
 """Supabase session pooler backend. No public Data API access."""
 import os
+from pathlib import Path
 import psycopg
 
 class Store:
     def __init__(self):
         options = {}
         if os.getenv('RENDER') == 'true':
-            options = dict(sslmode='verify-full', sslrootcert='system')
+            options = dict(sslmode='verify-full', sslrootcert=str(Path(__file__).with_name('supabase-root-2021.crt')))
         self.conn = psycopg.connect(os.environ['AHYUN_DATABASE_URL'], connect_timeout=8,
                                     prepare_threshold=None, **options)
         try:

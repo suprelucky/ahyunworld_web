@@ -77,3 +77,6 @@ Thumbs.db
 .profile.key
 .envrc
 .adal/
+
+# Supabase public CA only
+!/private/backend/supabase-root-2021.crt
