@@ -13,30 +13,26 @@ puppy.addEventListener('click', () => {
   }
 })
 
-const puppySong = byId('puppy-song')
 const puppyPlayer = byId('puppy-player')
 const musicButton = byId('puppy-music')
 function stopPuppySong(){
   puppyPlayer.replaceChildren()
-  puppySong.hidden=true
   musicButton.setAttribute('aria-pressed','false')
   musicButton.setAttribute('aria-label','우리집 강아지 동요 재생')
   musicButton.querySelector('span').textContent='동요'
 }
 function togglePuppySong(){
-  if(!puppySong.hidden)return stopPuppySong()
+  if(puppyPlayer.firstChild)return stopPuppySong()
   const frame=document.createElement('iframe')
   frame.title='우리집 강아지 동요'
   frame.allow='autoplay; encrypted-media; picture-in-picture'
   frame.referrerPolicy='strict-origin-when-cross-origin'
   frame.src='https://www.youtube-nocookie.com/embed/t5PIifNR9ts?autoplay=1&playsinline=1'
   puppyPlayer.replaceChildren(frame)
-  puppySong.hidden=false
   musicButton.setAttribute('aria-pressed','true')
-  musicButton.setAttribute('aria-label','우리집 강아지 동요 닫기')
-  musicButton.querySelector('span').textContent='닫기'
+  musicButton.setAttribute('aria-label','우리집 강아지 동요 멈춤')
+  musicButton.querySelector('span').textContent='멈춤'
 }
-byId('puppy-stop').onclick=stopPuppySong
 musicButton.onclick=togglePuppySong
 puppy.addEventListener('click',togglePuppySong)
 window.addEventListener('keydown',event=>{
@@ -213,7 +209,7 @@ function openAccount(){
   frame.src=(centerAdmin?'admin.html':'auth.html')+'?panel=1'+(signedIn?'':'&join')
   accountContent.replaceChildren(frame)
   accountDialog.showModal()
-  puppySong.pause()
+  stopPuppySong()
 }
 joinButton.onclick=openAccount
 byId('account-close').onclick=()=>accountDialog.close()

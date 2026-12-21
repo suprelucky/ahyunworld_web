@@ -85,13 +85,9 @@
 <main>
 <div id="home" class="page">
 <button id="open-directory" hidden>기존 회원 관리</button>
-<aside id="puppy-song" aria-label="우리집 강아지 동요" hidden>
-<div id="puppy-player"></div>
-<a href="https://www.youtube.com/watch?v=t5PIifNR9ts" target="_blank" rel="noopener noreferrer">우리집 강아지 · YouTube에서 듣기 ↗</a>
-<button type="button" id="puppy-stop">닫기</button>
-</aside>
+<div id="puppy-player" hidden></div>
 <section class="hero">
-<button id="puppy-music" aria-label="우리집 강아지 동요 재생" aria-pressed="false" aria-controls="puppy-song">
+<button id="puppy-music" aria-label="우리집 강아지 동요 재생" aria-pressed="false" aria-controls="puppy-player">
 <svg width="20" height="20" viewBox="0 0 32 32" fill="currentColor" aria-hidden="true"><path d="M10 6L28 2V23A6 5 0 1 1 24 18V9L14 11V26A6 5 0 1 1 10 21Z"/></svg><span>동요</span></button>
 <div class="wrap">
 <h1>멍멍, 안녕!<br><em>같이 놀자!</em></h1>
@@ -109,7 +105,7 @@
 <path fill="#efaf57" opacity=".62" d="M42 41C68 54 46 69 27 82L-10 100H-4L31 82C50 69 69 54 42 41"/>
 <g fill="#fff2bf"><ellipse cx="47" cy="40" rx="1.4" ry=".7"/><ellipse cx="62" cy="56" rx="2" ry=".9"/><ellipse cx="52" cy="73" rx="2.6" ry="1.1"/><ellipse cx="14" cy="94" rx="3" ry="1.4"/></g>
 </svg>
-<button type="button" class="puppy" aria-label="멈무 다시 달리기">
+<button type="button" class="puppy" aria-label="강아지 동요 재생 또는 멈춤">
 <svg viewBox="0 0 720 460" aria-hidden="true">
 <defs>
 <linearGradient id="gold" x2=".35" y2="1"><stop stop-color="#ffce53"/><stop offset=".44" stop-color="#ff9730"/><stop offset="1" stop-color="#e66422"/></linearGradient>

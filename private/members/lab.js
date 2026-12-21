@@ -298,6 +298,35 @@ get('listen').onclick = () => {
     get('position').textContent='한국어 음성을 찾지 못했어요. 기기의 한국어 음성 설정을 확인해 주세요.'
   })
 }
+const background = new Audio()
+background.preload='none'
+background.src=filmSongs.totoro[1]
+background.loop=true
+background.volume=0.3
+const bgButton=get('totoro-music')
+const filmAudio=get('film-audio')
+let backgroundEnabled=false
+function syncBackground(){
+  if(!backgroundEnabled || !filmAudio.paused){
+    background.pause()
+    return
+  }
+  background.play().catch(error=>{
+    if(error.name==='AbortError')return
+    backgroundEnabled=false
+    bgButton.textContent='♪ 재생'
+  })
+}
+bgButton.onclick=()=>{
+  backgroundEnabled=!backgroundEnabled
+  syncBackground()
+}
+for(const event of ['playing','pause'])background.addEventListener(event,()=>{
+  bgButton.setAttribute('aria-pressed',String(!background.paused))
+  bgButton.textContent=background.paused?'♪ 재생':'Ⅱ 멈춤'
+})
+for(const event of ['play','pause','ended'])filmAudio.addEventListener(event,syncBackground)
+window.addEventListener('pagehide',()=>{backgroundEnabled=false; background.pause()})
 get('film-audio').addEventListener('ended',()=>{get('listen').textContent='♪ 대표곡 재생'})
 viewer.addEventListener('close',()=>{get('film-audio').pause();get('listen').textContent='♪ 대표곡 재생'})
 let navigationId=0
@@ -315,7 +344,10 @@ async function navigate(){
     else el.removeAttribute('aria-current')
   })
   get('bear-song').pause()
-  if(page!==get('home'))puppySong.pause()
+  if(page!==get('home'))stopPuppySong()
+  backgroundEnabled=page===get('ghibli')
+  syncBackground()
+  if(!backgroundEnabled)background.currentTime=0
   document.querySelectorAll('dialog[open]').forEach(el=>el.close())
   document.title = document.querySelector('.tabs [aria-current]').textContent+" | Ahyun's World"
   window.scrollTo(0,0)
