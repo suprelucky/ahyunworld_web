@@ -128,6 +128,32 @@ const films = [
     ['045','아리에티가 누구의 코를 만지고 있니?']]
 ]
 const get = id => document.getElementById(id)
+function speakKorean(text, onError) {
+  const synth = window.speechSynthesis
+  if (!synth) return false
+  synth.cancel()
+  const utterance = new SpeechSynthesisUtterance(text)
+  utterance.lang = 'ko-KR'
+  utterance.rate = .85
+  const koreanVoice = synth.getVoices().find(voice => /^ko([-_]|$)/i.test(voice.lang))
+  if (koreanVoice) utterance.voice = koreanVoice
+  utterance.onerror = event => {
+    if (!['canceled', 'interrupted'].includes(event.error)) onError?.(event.error)
+  }
+  let started = false
+  const start = () => {
+    if (started) return
+    started = true
+    synth.resume()
+    synth.speak(utterance)
+  }
+  if (synth.getVoices().length) setTimeout(start, 60)
+  else {
+    synth.addEventListener('voiceschanged', start, { once: true })
+    setTimeout(start, 600)
+  }
+  return true
+}
 const viewer = get('viewer')
 let slides, current, timer
 const play = get('animal-play')
@@ -225,14 +251,9 @@ viewer.onkeydown = e => {
 get('listen').hidden = !window.speechSynthesis
 get('listen').onclick = () => {
   setPlaying(false)
-  speechSynthesis.cancel()
-  const voice = new SpeechSynthesisUtterance(slides[current][viewer.classList.contains('animal-view') ? 1 : 2])
-  voice.lang='ko-KR'
-  voice.rate=.8
-  voice.onerror = e => {
-    if (e.error!=='canceled' && e.error!=='interrupted') get('position').textContent='한국어 음성을 사용할 수 없어요.'
-  }
-  speechSynthesis.speak(voice)
+  speakKorean(slides[current][viewer.classList.contains('animal-view') ? 1 : 2], () => {
+    get('position').textContent='한국어 음성을 사용할 수 없어요.'
+  })
 }
 let navigationId=0
 async function navigate(){
@@ -375,15 +396,10 @@ for (const event of ['play','pause','ended']) song.addEventListener(event,()=>{
 get('read').disabled=!window.speechSynthesis
 get('read').onclick=()=>{
   get('bear-song').pause()
-  speechSynthesis.cancel()
-  const speech=new SpeechSynthesisUtterance(story[frame].slice(4).join(' '))
-  speech.lang='ko-KR'
-  speech.rate=.85
   const page=frame
-  speech.onerror=e=>{
-    if(page===frame && !['interrupted','canceled'].includes(e.error)) get('read').setAttribute('aria-label','음성 없음')
-  }
-  speechSynthesis.speak(speech)
+  speakKorean(story[frame].slice(4).join(' '), () => {
+    if(page===frame) get('read').setAttribute('aria-label','한국어 음성 없음')
+  })
 }
 window.addEventListener('hashchange',()=>window.speechSynthesis?.cancel())
 get('bear-song').onplay=()=>window.speechSynthesis?.cancel()
