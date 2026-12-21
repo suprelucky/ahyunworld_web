@@ -298,35 +298,92 @@ get('listen').onclick = () => {
     get('position').textContent='한국어 음성을 찾지 못했어요. 기기의 한국어 음성 설정을 확인해 주세요.'
   })
 }
-const background = new Audio()
-background.preload='none'
-background.src=filmSongs.totoro[1]
-background.loop=true
-background.volume=0.3
 const bgButton=get('totoro-music')
 const filmAudio=get('film-audio')
+const bgHost=document.createElement('div')
+bgHost.hidden=true
+get('ghibli').append(bgHost)
+const bgVideo='Dsl_uppR0Zo'
 let backgroundEnabled=false
+let bgPlayer=null
+let bgReady=false
+let bgScript=null
+function bgStatus(playing,label){
+  bgButton.setAttribute('aria-pressed',String(playing))
+  bgButton.textContent=label || (playing?'Ⅱ 멈춤':'♪ 재생')
+}
+function stopBackground(){
+  backgroundEnabled=false
+  bgReady=false
+  bgPlayer?.destroy()
+  bgPlayer=null
+  bgHost.replaceChildren()
+  bgStatus(false)
+}
 function syncBackground(){
   if(!backgroundEnabled || !filmAudio.paused){
-    background.pause()
+    if(bgReady)bgPlayer.pauseVideo()
+    bgStatus(false)
     return
   }
-  background.play().catch(error=>{
-    if(error.name==='AbortError')return
-    backgroundEnabled=false
-    bgButton.textContent='♪ 재생'
+  if(bgReady)return bgPlayer.playVideo()
+  bgStatus(false,'♪ 준비 중')
+  if(!window.YT?.Player){
+    if(bgScript)return
+    bgScript=document.createElement('script')
+    bgScript.src='https://www.youtube.com/iframe_api'
+    window.onYouTubeIframeAPIReady=syncBackground
+    bgScript.onerror=()=>{
+      bgScript.remove()
+      bgScript=null
+      stopBackground()
+      bgStatus(false,'♪ 재시도')
+    }
+    document.head.append(bgScript)
+    return
+  }
+  if(bgPlayer)return
+  const mount=document.createElement('div')
+  bgHost.append(mount)
+  bgPlayer=new YT.Player(mount,{
+    host:'https://www.youtube-nocookie.com',
+    videoId:bgVideo,
+    playerVars:{playsinline:1,loop:1,playlist:bgVideo,origin:location.origin},
+    events:{
+      onReady:({target})=>{
+        if(target!==bgPlayer)return
+        bgReady=true
+        target.setVolume(30)
+        syncBackground()
+      },
+      onStateChange:({target,data})=>{
+        if(target!==bgPlayer)return
+        if(data===YT.PlayerState.PLAYING){
+          if(!backgroundEnabled || !filmAudio.paused)return target.pauseVideo()
+          bgStatus(true)
+        }else if(data===YT.PlayerState.PAUSED || data===YT.PlayerState.ENDED){
+          bgStatus(false)
+        }
+      },
+      onAutoplayBlocked:({target})=>{
+        if(target!==bgPlayer)return
+        backgroundEnabled=false
+        bgStatus(false)
+      },
+      onError:({target})=>{
+        if(target!==bgPlayer)return
+        stopBackground()
+        bgStatus(false,'♪ 재시도')
+      }
+    }
   })
 }
 bgButton.onclick=()=>{
-  backgroundEnabled=!backgroundEnabled
+  backgroundEnabled=bgButton.getAttribute('aria-pressed')!=='true'
   syncBackground()
 }
-for(const event of ['playing','pause'])background.addEventListener(event,()=>{
-  bgButton.setAttribute('aria-pressed',String(!background.paused))
-  bgButton.textContent=background.paused?'♪ 재생':'Ⅱ 멈춤'
-})
 for(const event of ['play','pause','ended'])filmAudio.addEventListener(event,syncBackground)
-window.addEventListener('pagehide',()=>{backgroundEnabled=false; background.pause()})
+window.addEventListener('pagehide',stopBackground)
 get('film-audio').addEventListener('ended',()=>{get('listen').textContent='♪ 대표곡 재생'})
 viewer.addEventListener('close',()=>{get('film-audio').pause();get('listen').textContent='♪ 대표곡 재생'})
 let navigationId=0
@@ -346,8 +403,8 @@ async function navigate(){
   get('bear-song').pause()
   if(page!==get('home'))stopPuppySong()
   backgroundEnabled=page===get('ghibli')
-  syncBackground()
-  if(!backgroundEnabled)background.currentTime=0
+  if(backgroundEnabled)syncBackground()
+  else stopBackground()
   document.querySelectorAll('dialog[open]').forEach(el=>el.close())
   document.title = document.querySelector('.tabs [aria-current]').textContent+" | Ahyun's World"
   window.scrollTo(0,0)
