@@ -72,6 +72,7 @@ body.autumn{isolation:isolate;background:#9bc6ec}
 @media(max-width:800px){.autumn::before{background-position:40% center}}
 .autumn main>p a,.autumn footer{display:block;width:fit-content;margin:12px auto;padding:5px 12px;background:#fffffff2;border-radius:12px;color:#285340}
 #soundtrack{text-align:center;margin:14px auto 0;font-size:12px;color:#81918a;line-height:1.6}
+#soundtrack button{margin:4px;padding:7px 12px}
 #soundtrack a{color:inherit;text-decoration:none}
 #soundtrack a:hover,#soundtrack a:focus-visible{text-decoration:underline}
 .autumn #soundtrack,.find-account #soundtrack{color:#fffef2e6;text-shadow:0 1px 4px #172e3d,0 0 8px #172e3d99}
@@ -104,6 +105,7 @@ body.embedded{background:white}
 <p style="text-align:center"><a href="index.html#legacy-login">기존 서버 계정 로그인</a></p><a class="policy-link" href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침 ↗</a><footer></footer>
 <div id="soundtrack" hidden>
 <audio preload="none" hidden></audio>
+<button type="button" id="sound-toggle" aria-pressed="false">음악 재생</button>
 <a id="credit" target="_blank" rel="noopener noreferrer"></a> · Kevin MacLeod<br>
 <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a> · 1분 발췌 및 페이드 편집
 </div></main>
@@ -123,6 +125,7 @@ function returnToLogin(notice=''){
 const session=document.querySelector('meta[name=session]')?.content
 const soundtrack=document.querySelector('#soundtrack')
 const piano=soundtrack.querySelector('audio')
+const soundToggle=document.querySelector('#sound-toggle')
 const credit=document.querySelector('#credit')
 const loginTrack={file:'audio/autumn-piano.mp3',name:'Relaxing Piano Music',isrc:'USUAN1500075'}
 const joinTrack={file:'audio/join-piano.mp3',name:'Meditation Impromptu 01',isrc:'USUAN1100163'}
@@ -135,8 +138,19 @@ function startMusic(){
   piano.play().catch(error=>{
     if(request!==playRequest)return
     awaitingGesture=!soundtrack.hidden && error.name==='NotAllowedError'
+    soundToggle.textContent='음악 재생'
   })
 }
+function updateMusicControl(){
+  soundToggle.setAttribute('aria-pressed',String(!piano.paused))
+  soundToggle.textContent=piano.paused?'음악 재생':'음악 정지'
+}
+soundToggle.onclick=()=>{
+  if(piano.paused)startMusic()
+  else{playRequest++;piano.pause()}
+}
+piano.addEventListener('play',updateMusicControl)
+piano.addEventListener('pause',updateMusicControl)
 function retryMusic(event){
   if(awaitingGesture && !soundtrack.contains(event.target))startMusic()
 }
@@ -162,6 +176,7 @@ function setView(mode){
   credit.href='https://incompetech.com/music/royalty-free/index.html?isrc='+track.isrc
   if(piano.getAttribute('src')!==track.file)piano.src=track.file
   piano.currentTime=0
+  updateMusicControl()
   startMusic()
 }
 window.addEventListener('pagehide',()=>piano.pause())

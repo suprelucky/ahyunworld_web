@@ -14,31 +14,35 @@ puppy.addEventListener('click', () => {
 })
 
 const puppySong = byId('puppy-song')
+const puppyPlayer = byId('puppy-player')
 const musicButton = byId('puppy-music')
-function updateMusicButton(){
-  const playing=!puppySong.paused
-  musicButton.setAttribute('aria-pressed',String(playing))
-  musicButton.setAttribute('aria-label',playing?'곰 세 마리 동요 일시정지':'곰 세 마리 동요 재생')
-  musicButton.querySelector('span').textContent=playing?'멈춤':'동요'
+function stopPuppySong(){
+  puppyPlayer.replaceChildren()
+  puppySong.hidden=true
+  musicButton.setAttribute('aria-pressed','false')
+  musicButton.setAttribute('aria-label','우리집 강아지 동요 재생')
+  musicButton.querySelector('span').textContent='동요'
 }
-async function togglePuppySong(){
-  if(!puppySong.paused)return puppySong.pause()
-  try{await puppySong.play()}
-  catch(error){
-    if(error.name!=='AbortError'){
-      updateMusicButton()
-      byId('welcome').textContent='동요를 재생할 수 없어요.'
-      setTimeout(()=>{byId('welcome').textContent=''},4000)
-    }
-  }
+function togglePuppySong(){
+  if(!puppySong.hidden)return stopPuppySong()
+  const frame=document.createElement('iframe')
+  frame.title='우리집 강아지 동요'
+  frame.allow='autoplay; encrypted-media; picture-in-picture'
+  frame.referrerPolicy='strict-origin-when-cross-origin'
+  frame.src='https://www.youtube-nocookie.com/embed/ajMQ-fSFwSo?autoplay=1&playsinline=1'
+  puppyPlayer.replaceChildren(frame)
+  puppySong.hidden=false
+  musicButton.setAttribute('aria-pressed','true')
+  musicButton.setAttribute('aria-label','우리집 강아지 동요 닫기')
+  musicButton.querySelector('span').textContent='닫기'
 }
-for(const event of ['play','pause','ended'])puppySong.addEventListener(event,updateMusicButton)
+byId('puppy-stop').onclick=stopPuppySong
 musicButton.onclick=togglePuppySong
 puppy.addEventListener('click',togglePuppySong)
 window.addEventListener('keydown',event=>{
-  if(event.key==='Escape')puppySong.pause()
+  if(event.key==='Escape')stopPuppySong()
 })
-window.addEventListener('pagehide',()=>puppySong.pause())
+window.addEventListener('pagehide',stopPuppySong)
 
 // The two cubic curves run midway between the edges of the forest path.
 // Position the paws and shadow together, keeping the head free to bounce.

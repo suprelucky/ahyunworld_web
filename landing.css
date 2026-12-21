@@ -337,6 +337,10 @@ body:has(:is(#animal,#ghibli):not([hidden])) .tabs a{font-size:clamp(11px,1.1vw,
 #puppy-music{position:absolute;left:clamp(10px,1.6vw,24px);top:14px;z-index:3;display:flex;align-items:center;gap:6px;background:#fff;color:#08644a;white-space:nowrap;padding:10px 15px;box-shadow:0 3px 8px #13584626}
 #puppy-music span{font-size:14px}
 #puppy-music[aria-pressed=true]{background:#087953;color:white}
+#puppy-song{position:absolute;z-index:8;top:62px;left:clamp(10px,1.6vw,24px);width:min(420px,calc(100vw - 24px));padding:12px;background:#fff;border:1px solid #d7e4dc;border-radius:14px;box-shadow:0 8px 28px #183b2b30}
+#puppy-player iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:8px}
+#puppy-song a{display:inline-block;margin:8px 4px 0;color:#08644a;font-size:14px}
+#puppy-stop{float:right;margin-top:5px}
 @media(max-width:760px){
  #puppy-music{top:8px;left:8px;padding:8px 10px;gap:4px}
  #puppy-music span{font-size:13px}
