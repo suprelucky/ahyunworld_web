@@ -82,6 +82,7 @@
 <div class="controls"><button id="prev" aria-label="이전 사진"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M31 8 15 24l16 16" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button id="animal-play" hidden></button><button id="listen">이름 듣기</button><button id="forward" aria-label="다음 사진"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 8l16 16-16 16" fill="none" stroke="currentColor" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>
 <div id="reel" role="group" aria-label="장면 고르기" hidden></div>
 <div id="position" aria-live="polite"></div>
+<audio id="film-audio" preload="none" hidden></audio>
 </dialog>
 <dialog aria-labelledby="question"><button class="close" aria-label="닫기">×</button><strong id="step"></strong><h2 id="question"></h2><div id="answers"></div><p id="result" role="status"></p><button id="next" hidden>다음 문제 →</button></dialog>
 <script defer src="lab.js"></script>

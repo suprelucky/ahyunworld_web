@@ -127,6 +127,14 @@ const films = [
     ['019','작은 집 안에서 식탁을 찾아봐.'],
     ['045','아리에티가 누구의 코를 만지고 있니?']]
 ]
+const filmSongs = {
+  totoro: ['바람이 지나는 길', 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/76/4a/6f/764a6f43-7eaa-10bc-a6ed-d853063b6f85/mzaf_6175905369415098548.plus.aac.p.m4a'],
+  majo: ['바다가 보이는 마을', 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/03/24/90/03249016-685d-8492-dfaa-134d02f33596/mzaf_16025017632247792728.plus.aac.p.m4a'],
+  ponyo: ['벼랑 위의 포뇨', 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ce/37/66/ce3766fd-534e-bd62-a081-d469328375c4/mzaf_11809419271691888549.plus.aac.p.m4a'],
+  laputa: ['너를 태우고', 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/14/db/97/14db97d2-c0c4-2b31-e277-1fe1033fbd20/mzaf_17465722550029332608.plus.aac.p.m4a'],
+  howl: ['인생의 회전목마', 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5c/a0/52/5ca05240-eed3-fdd4-56c5-11e8f0b76f58/mzaf_5105263415815891951.plus.aac.p.m4a'],
+  karigurashi: ["Arrietty's Song · 아리에티의 노래", 'https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/53/d9/ff/53d9ff89-cb59-9ad5-4a60-67a3349486ce/mzaf_10347386610736985305.plus.aac.p.m4a']
+}
 const get = id => document.getElementById(id)
 function speakKorean(text, onError) {
   const synth = window.speechSynthesis
@@ -219,9 +227,17 @@ function card(parent,items,index,title,label,color) {
     if(color)viewer.style.setProperty('--film',color)
     else viewer.style.removeProperty('--film')
     const gallery = parent==='films'
+    if(gallery){
+      viewer.dataset.film=films.find(film=>film[1]===title)?.[0]
+      const audio=get('film-audio')
+      audio.pause()
+      audio.removeAttribute('src')
+      audio.src=filmSongs[viewer.dataset.film][1]
+    }
     viewer.classList.toggle('animal-view',!gallery)
-    get('listen').setAttribute('aria-label',gallery?'질문 듣기':'이름 듣기')
-    get('listen').innerHTML = gallery ? '질문 듣기' : '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M15 8q4 4 0 8m3 -11q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+    get('listen').hidden=!gallery&&!window.speechSynthesis
+    get('listen').setAttribute('aria-label',gallery?'대표곡 재생':'이름 듣기')
+    get('listen').innerHTML = gallery ? '♪ 대표곡 재생' : '<svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 9H6L12 4V20L6 15H2Z"/><path d="M15 8q4 4 0 8m3 -11q7 7 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
     get('reel').hidden = false
     get('reel').replaceChildren()
     items.forEach(([src,name,hint],n)=>{
@@ -266,11 +282,24 @@ viewer.onkeydown = e => {
 }
 get('listen').hidden = !window.speechSynthesis
 get('listen').onclick = () => {
+  if(!viewer.classList.contains('animal-view')){
+    const audio=get('film-audio')
+    if(audio.paused){
+      audio.play().catch(()=>{get('listen').textContent='재생할 수 없어요'})
+      get('listen').textContent='Ⅱ 일시정지'
+    }else{
+      audio.pause()
+      get('listen').textContent='♪ 대표곡 재생'
+    }
+    return
+  }
   setPlaying(false)
   speakKorean(slides[current][viewer.classList.contains('animal-view') ? 1 : 2], () => {
     get('position').textContent='한국어 음성을 찾지 못했어요. 기기의 한국어 음성 설정을 확인해 주세요.'
   })
 }
+get('film-audio').addEventListener('ended',()=>{get('listen').textContent='♪ 대표곡 재생'})
+viewer.addEventListener('close',()=>{get('film-audio').pause();get('listen').textContent='♪ 대표곡 재생'})
 let navigationId=0
 async function navigate(){
   const id=++navigationId
