@@ -4,7 +4,7 @@ import secrets
 import time
 import accounts
 
-VERSION = '2026-12-21'
+VERSION = '2026-12-21-2'
 GROUPS = ('14plus', 'under14')
 
 def migrate(db):

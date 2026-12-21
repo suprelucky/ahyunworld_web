@@ -29,7 +29,7 @@ function togglePuppySong(){
   frame.title='우리집 강아지 동요'
   frame.allow='autoplay; encrypted-media; picture-in-picture'
   frame.referrerPolicy='strict-origin-when-cross-origin'
-  frame.src='https://www.youtube-nocookie.com/embed/ajMQ-fSFwSo?autoplay=1&playsinline=1'
+  frame.src='https://www.youtube-nocookie.com/embed/8t55gJileNE?autoplay=1&playsinline=1'
   puppyPlayer.replaceChildren(frame)
   puppySong.hidden=false
   musicButton.setAttribute('aria-pressed','true')

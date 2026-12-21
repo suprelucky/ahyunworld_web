@@ -204,7 +204,7 @@ async function connectLocal(){
     }catch{}
   }
 }
-const policyVersion='2026-12-21'
+const policyVersion='2026-12-21-2'
 const passwordRule=/^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9])[!-~]{9,24}$/
 async function api(body){
   if(!session)throw Error('회원 서비스 준비 중입니다.')
