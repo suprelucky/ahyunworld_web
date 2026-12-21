@@ -261,12 +261,16 @@ class Preview(BaseHTTPRequestHandler):
             if not self.authorized():
                 return self.send_error(401)
         path, mime = entry
+        cache = "no-store"
+        if mime.startswith("image/"):
+            cache = "public, max-age=3600" if key in PUBLIC_FILES else "private, no-cache"
         try:
             with path.open("rb") as stream:
                 info = os.fstat(stream.fileno())
                 etag = f'"{info.st_mtime_ns}-{info.st_size}"'
                 if self.headers.get("If-None-Match") == etag:
                     self.send_response(304)
+                    self.send_header("Cache-Control", cache)
                     self.send_header("ETag", etag)
                     self.end_headers()
                     return
@@ -291,7 +295,7 @@ class Preview(BaseHTTPRequestHandler):
                     self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
                 self.send_header("Content-Type", mime)
                 self.send_header("Content-Length", str(end-start+1))
-                self.send_header("Cache-Control", "no-store")
+                self.send_header("Cache-Control", cache)
                 self.send_header("ETag", etag)
                 self.send_header("X-Frame-Options", "DENY")
                 self.end_headers()

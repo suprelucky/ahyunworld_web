@@ -212,16 +212,29 @@ function display(offset=0) {
   get('hint').textContent = hint
   get('position').textContent = (current+1)+' / '+slides.length
 }
+// Retry a failed image once, unless the viewer has moved to another slide.
+document.addEventListener('error',event=>{
+  const img=event.target
+  if(!(img instanceof HTMLImageElement) || !img.closest('.album,#viewer,#mummu,#shelf'))return
+  const src=img.getAttribute('src')
+  if(!src || src.includes('?retry='))return
+  setTimeout(()=>{
+    if(img.isConnected && img.getAttribute('src')===src && !img.naturalWidth)
+      img.src=src+'?retry=1'
+  },600)
+},true)
+get('photo').fetchPriority='high'
 function card(parent,items,index,title,label,color) {
   const button = document.createElement('button')
   if(parent==='animals'){
     const image=new Image()
+    image.loading='lazy'
     image.src=items[index][0]
     image.alt=title
     const names=document.createElement('b')
     showNames(names,title,label)
     button.append(image,names)
-  } else button.innerHTML = '<img alt="" src="'+items[index][0]+'"><b>'+title+'</b><small>'+label+'</small>'
+  } else button.innerHTML = '<img loading="lazy" alt="" src="'+items[index][0]+'"><b>'+title+'</b><small>'+label+'</small>'
   if(color)button.style.setProperty('--film',color)
   button.onclick = () => {
     if(color)viewer.style.setProperty('--film',color)
@@ -244,6 +257,8 @@ function card(parent,items,index,title,label,color) {
       const thumb=document.createElement('button')
       thumb.setAttribute('aria-label',(n+1)+'번째 장면 · '+(gallery?hint:name+' '+hint))
       const img=new Image()
+      img.loading='lazy'
+      img.fetchPriority='low'
       img.src=src
       img.alt=''
       thumb.append(img)
@@ -464,6 +479,7 @@ function picture(i) {
   const box = document.createElement('span')
   box.className = 'still'
   const img = new Image()
+  img.loading='lazy'
   img.alt = title
   img.src = 'images/mummu-'+sheet+'.png'
   img.style.width = 60000/size+'%'
