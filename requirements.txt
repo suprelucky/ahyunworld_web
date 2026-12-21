@@ -1,3 +1,1 @@
-# Runtime dependency for private/backend authentication and encrypted profile storage.
-# Install with: python3 -m pip install -r private/backend/requirements.txt
-cryptography>=42,<47
+cryptography==50.0.1

@@ -139,13 +139,27 @@ const quickLogin=byId('quick-login')
 const loginError=byId('login-error')
 const joinButton=byId('member-join')
 const memberPages=['#mummu','#animal','#ghibli']
-const offlineLogin='현재 이 사이트에서는 로그인할 수 없습니다. 회원 서버 연결이 필요합니다.'
+const memberStatus=byId('member-status')
+const loginOnly=document.querySelector('meta[name="login-only"]')!==null
+if(session)quickLogin.elements.uid.placeholder='회원 아이디'
+async function finishLogin(expectedId){
+  quickLogin.reset()
+  const state=await authRequest('me')
+  if(!state.loggedIn || (!loginOnly && expectedId && state.center!==expectedId)){
+    loginError.textContent='로그인이 유지되지 않았습니다. 브라우저의 쿠키 설정을 확인하고 다시 시도하세요.'
+    return false
+  }
+  location.replace('index.html?welcome'+loginTarget)
+  return true
+}
 let loginTarget='#home'
 function focusLandingLogin(message=''){
+  if(!session)return memberStatus.focus()
   quickLogin.elements.uid.focus()
-  loginError.textContent=session?message:offlineLogin
+  loginError.textContent=message
 }
 async function findLocalLanding(){
+  const joining=location.hash==='#join'
   if(location.protocol!=='http:' || !['localhost','127.0.0.1','[::1]'].includes(location.hostname))return
   for(const port of [8000,8001,8002]){
     const base='http://127.0.0.1:'+port
@@ -153,7 +167,7 @@ async function findLocalLanding(){
     try{
       const response=await fetch(base+'/auth/ready',{method:'HEAD',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(1200)})
       if(response.status===204 && response.headers.get('X-Ahyun-App')==='ahyunworld_web'){
-        location.replace(base+'/'+(accountDialog.open?'#join':loginTarget==='#home'?'#login':loginTarget))
+        location.replace(base+'/'+(joining?'#join':loginTarget==='#home'?'#login':loginTarget))
         return
       }
     }catch{}
@@ -161,10 +175,7 @@ async function findLocalLanding(){
 }
 for(const input of quickLogin.querySelectorAll('input')){
   input.readOnly=!session
-  if(!session){
-    input.setAttribute('aria-describedby','login-error')
-    input.onfocus=input.onclick=()=>{loginError.textContent=offlineLogin}
-  }
+  input.disabled=!session
 }
 
 document.addEventListener('pointerdown',event=>{
@@ -187,6 +198,7 @@ function showSession(active, admin=false, center=null, canManage=false) {
 const accountDialog=byId('account-dialog')
 const accountContent=byId('account-content')
 function openAccount(){
+  if(!session || loginOnly)return focusLandingLogin()
   if(accountDialog.open)return
   const title=signedIn?(centerAdmin?'회원관리':'내 정보'):'회원가입'
   byId('account-heading').textContent=title
@@ -217,8 +229,8 @@ function openLinkedAccount(){
   openAccount()
 }
 if(!session){
-  openLinkedAccount()
   findLocalLanding()
+  openLinkedAccount()
 }
 function requireLogin(){
   if(location.hash==='#home')loginTarget='#home'
@@ -256,9 +268,16 @@ quickLogin.onsubmit = async event => {
     if(!session)return focusLandingLogin()
     if(access.disabled)return
     const id=quickLogin.elements.uid.value.trim().toLowerCase()
+    if(id.includes('@')){
+      loginError.textContent='가입할 때 정한 회원 아이디를 입력하세요.'
+      quickLogin.elements.uid.select()
+      return
+    }
     const password=quickLogin.elements.current.value
     const post=async body=>{
       const response=await fetch('/auth/center',{method:'POST',redirect:'error',headers:{'Content-Type':'application/json','X-Session':session},body:JSON.stringify(body)})
+      if(response.status===403)return {error:'회원 서버가 재시작됐거나 세션이 만료됐습니다. 새로고침 후 다시 로그인하세요.'}
+      if(response.status===503)return {error:'회원 저장소에 연결하지 못했습니다. 잠시 후 다시 시도하세요.'}
       if(!response.ok)throw Error()
       return response.json()
     }
@@ -267,8 +286,7 @@ quickLogin.onsubmit = async event => {
     try{
       const result=await post({action:'signin',id,password})
       if(!result.error && typeof result.centerAdmin==='boolean'){
-        quickLogin.reset()
-        return location.replace('index.html?welcome'+loginTarget)
+        return await finishLogin(id)
       }
       loginError.textContent=result.error || '로그인 결과를 확인하지 못했습니다. 새로고침 후 다시 시도해 주세요.'
       quickLogin.elements.current.select()
@@ -303,8 +321,9 @@ memberForm.onsubmit = async event => {
 if(session){
   access.disabled = true
   authRequest('me').then(result=>showSession(result.loggedIn,result.admin,result.center,result.centerAdmin))
-    .catch(()=>showSession(false)).finally(()=>{
+    .catch(()=>{showSession(false);loginError.textContent='로그인 상태 확인에 실패했습니다. 새로고침해 주세요.'}).finally(()=>{
       access.disabled=false
+      if(loginOnly)return
       openLinkedAccount()
       if(location.hash==='#legacy-login'){
         history.replaceState(null,'',location.pathname+'#home')

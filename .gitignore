@@ -1,0 +1,79 @@
+# 환경 변수 및 인증 정보
+.env
+.env.*
+!.env.example
+secrets.*
+secrets/
+*.secret
+*permission_secret*
+credentials.json
+service-account*.json
+.aws/
+.vercel/
+*.pem
+*.key
+*.p12
+*.pfx
+*.crt
+*.jks
+*.kdbx
+
+# 관리자 권한 및 회원 데이터
+admin_permmison.md
+.admin_permmison.md
+.admin_permmison-*
+/backend/.auth/
+/ahyun_auth/backend/auth.db*
+*.sqlite3*
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.sql
+*.dump
+
+# 활동 기록 및 로그
+*.jsonl
+ahyun-history.jsonl.tmp
+logs/
+*.log
+*.log.*
+
+# 배포 산출물 및 백업
+hosting-export/
+*.zip
+*.tar.gz
+*.bak
+backup/
+backups/
+
+# 개발 환경 및 빌드 결과
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+node_modules/
+dist/
+
+# 운영체제 및 편집기
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# 로컬 참고 문서와 브라우저 저장 자료
+/idpasswd.pdf
+/web_deployment.pdf
+/web_deployment.pdf_files/
+/idpasswd.pdf_files/
+
+# 공개 배포 제외
+*.[pP][dD][fF]
+*.[pP][dD][fF]_files/
+/data/
+/private/data/
+**/.auth/
+.key-id
+.profile.key
+.envrc
+.adal/

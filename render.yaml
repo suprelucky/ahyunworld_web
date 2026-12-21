@@ -1,0 +1,35 @@
+services:
+  - type: web
+    name: ahyunworld-web
+    runtime: python
+    plan: starter
+    numInstances: 1
+    autoDeployTrigger: "off"
+    buildCommand: python -m pip install -r requirements.txt
+    startCommand: python -B private/backend/app.py
+    healthCheckPath: /healthz
+    disk:
+      name: ahyun-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.2"
+      - key: AHYUN_DB
+        value: /var/data/db/accounts.sqlite3
+      - key: AHYUN_KEY_DIR
+        value: /var/data/keys
+      - key: AHYUN_ADMIN_ID
+        sync: false
+      - key: PRIVACY_CONTACT
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_FROM
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: SMTP_PORT
+        value: "465"
