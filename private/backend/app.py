@@ -57,6 +57,7 @@ MEMBER_FILES = assets(MEMBERS, {
     "images/noto/*.png": "image/png",
     "images/noto/LICENSE.txt": "text/plain",
     "images/mummu-?.png": "image/png",
+    "images/thumbs/*.jpg": "image/jpeg",
     "images/*.jpg": "image/jpeg",
 })
 

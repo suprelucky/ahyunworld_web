@@ -135,6 +135,11 @@ async function authRequest(route, data = {}) {
   if(!response?.ok || !result) throw Error(result?.message || '로그인 서버에 연결할 수 없습니다.')
   return result
 }
+// Share only an in-flight check. Never cache a completed authorization result.
+let pendingSession
+function checkSession(){
+  return pendingSession ??= authRequest('me').finally(()=>{pendingSession=undefined})
+}
 const quickLogin=byId('quick-login')
 const loginError=byId('login-error')
 const joinButton=byId('member-join')
@@ -322,7 +327,7 @@ memberForm.onsubmit = async event => {
 }
 if(session){
   access.disabled = true
-  authRequest('me').then(result=>showSession(result.loggedIn,result.admin,result.center,result.centerAdmin))
+  checkSession().then(result=>showSession(result.loggedIn,result.admin,result.center,result.centerAdmin))
     .catch(()=>{showSession(false);loginError.textContent='로그인 상태 확인에 실패했습니다. 새로고침해 주세요.'}).finally(()=>{
       access.disabled=false
       if(loginOnly)return

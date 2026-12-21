@@ -199,6 +199,17 @@ play.onclick=()=>{
   if(start && current===slides.length-1) display(1)
   setPlaying(start)
 }
+const thumbnail = src => src.replace('images/', 'images/thumbs/')
+const nextImage = new Image()
+nextImage.fetchPriority='low'
+function preloadNext(src){
+  if(document.hidden || navigator.connection?.saveData || nextImage.getAttribute('src')===src)return
+  nextImage.src=src
+}
+get('photo').addEventListener('load',()=>{
+  if(viewer.open && slides && current+1<slides.length)
+    preloadNext(slides[current+1][0])
+})
 function display(offset=0) {
   window.speechSynthesis?.cancel()
   setPlaying(false)
@@ -234,7 +245,7 @@ function card(parent,items,index,title,label,color) {
     const names=document.createElement('b')
     showNames(names,title,label)
     button.append(image,names)
-  } else button.innerHTML = '<img loading="lazy" alt="" src="'+items[index][0]+'"><b>'+title+'</b><small>'+label+'</small>'
+  } else button.innerHTML = '<img loading="lazy" alt="" src="'+thumbnail(items[index][0])+'"><b>'+title+'</b><small>'+label+'</small>'
   if(color)button.style.setProperty('--film',color)
   button.onclick = () => {
     if(color)viewer.style.setProperty('--film',color)
@@ -259,7 +270,7 @@ function card(parent,items,index,title,label,color) {
       const img=new Image()
       img.loading='lazy'
       img.fetchPriority='low'
-      img.src=src
+      img.src=gallery ? thumbnail(src) : src
       img.alt=''
       thumb.append(img)
       thumb.onclick=()=>display(n-current)
@@ -404,8 +415,12 @@ viewer.addEventListener('close',()=>{get('film-audio').pause();get('listen').tex
 let navigationId=0
 async function navigate(){
   const id=++navigationId
+  for(const link of document.querySelectorAll('a[data-pending]'))link.removeAttribute('data-pending')
   if(memberPages.includes(location.hash)){
-    const result=await authRequest('me').catch(()=>null)
+    const links=document.querySelectorAll('a[href="'+location.hash+'"]')
+    links.forEach(link=>link.setAttribute('data-pending',''))
+    const result=await checkSession().catch(()=>null)
+    if(id===navigationId)links.forEach(link=>link.removeAttribute('data-pending'))
     if(id!==navigationId)return
     if(!result?.loggedIn)return requireLogin()
   }
@@ -415,6 +430,7 @@ async function navigate(){
     if(el.hash==='#'+page.id) el.setAttribute('aria-current','page')
     else el.removeAttribute('aria-current')
   })
+  if(page===get('mummu'))requestAnimationFrame(warmBook)
   get('bear-song').pause()
   if(page!==get('home'))stopPuppySong()
   backgroundEnabled=page===get('ghibli')
@@ -426,7 +442,7 @@ async function navigate(){
 }
 async function verifyAccess(){
   if(document.hidden)return
-  const result=await authRequest('me').catch(()=>null)
+  const result=await checkSession().catch(()=>null)
   if(!result?.loggedIn)location.replace('index.html')
 }
 document.addEventListener('visibilitychange',verifyAccess)
@@ -488,6 +504,11 @@ function picture(i) {
   box.append(img)
   return box
 }
+function warmBook(){
+  if(get('mummu').hidden || frame+1>=story.length)return
+  const sheet=story[frame+1][0]
+  if(!frame || sheet!==story[frame][0])preloadNext('images/mummu-'+sheet+'.png')
+}
 function turn(i) {
   window.speechSynthesis?.cancel()
   frame = (i+story.length)%story.length
@@ -498,7 +519,9 @@ function turn(i) {
   get('mummu').dataset.theme = chapter
   const art = picture(frame)
   if(frame===0) art.replaceChildren(get('sleep').content.cloneNode(true))
+  else art.querySelector('img').fetchPriority='high'
   get('scene').replaceChildren(art)
+  warmBook()
   get('line').textContent = title
   get('counter').textContent = (frame+1)+' / '+story.length
   ;[...get('chapters').children].forEach((button,n)=>button.setAttribute('aria-pressed',n===chapter))

@@ -3,17 +3,25 @@ import os
 from pathlib import Path
 import psycopg
 
+from psycopg_pool import ConnectionPool
+
+options = dict(connect_timeout=8, prepare_threshold=None)
+if os.getenv('RENDER') == 'true':
+    options.update(sslmode='verify-full', sslrootcert=str(Path(__file__).with_name('supabase-root-2021.crt')))
+
+pool = ConnectionPool(os.environ['AHYUN_DATABASE_URL'], kwargs=options,
+                      min_size=1, max_size=4, max_idle=60, timeout=10,
+                      check=ConnectionPool.check_connection, open=False)
+pool.open()
+
+
 class Store:
     def __init__(self):
-        options = {}
-        if os.getenv('RENDER') == 'true':
-            options = dict(sslmode='verify-full', sslrootcert=str(Path(__file__).with_name('supabase-root-2021.crt')))
-        self.conn = psycopg.connect(os.environ['AHYUN_DATABASE_URL'], connect_timeout=8,
-                                    prepare_threshold=None, **options)
+        self.conn = pool.getconn()
         try:
-            self.conn.execute("SET LOCAL search_path TO pg_catalog, ahyun, pg_temp")
-            self.conn.execute("SET LOCAL lock_timeout TO '8s'")
-            self.conn.execute("SET LOCAL statement_timeout TO '15s'")
+            self.conn.execute("""SET LOCAL search_path TO pg_catalog, ahyun, pg_temp;
+                                 SET LOCAL lock_timeout TO '8s';
+                                 SET LOCAL statement_timeout TO '15s'""")
         except Exception:
             self.close()
             raise
@@ -39,4 +47,12 @@ class Store:
             self.close()
 
     def close(self):
-        self.conn.close()
+        # Both the transaction context and closing() can release the same store.
+        conn, self.conn = self.conn, None
+        if conn is None:
+            return
+        try:
+            if not conn.closed and conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+                conn.rollback()
+        finally:
+            pool.putconn(conn)
