@@ -139,7 +139,7 @@ const quickLogin=byId('quick-login')
 const loginError=byId('login-error')
 const joinButton=byId('member-join')
 const memberPages=['#mummu','#animal','#ghibli']
-const memberStatus=byId('member-status')
+const offlineLogin='현재 이 사이트에서는 로그인할 수 없습니다. 회원 서버 연결이 필요합니다.'
 const loginOnly=document.querySelector('meta[name="login-only"]')!==null
 if(session)quickLogin.elements.uid.placeholder='회원 아이디'
 async function finishLogin(expectedId){
@@ -154,9 +154,8 @@ async function finishLogin(expectedId){
 }
 let loginTarget='#home'
 function focusLandingLogin(message=''){
-  if(!session)return memberStatus.focus()
   quickLogin.elements.uid.focus()
-  loginError.textContent=message
+  loginError.textContent=session?message:offlineLogin
 }
 async function findLocalLanding(){
   const joining=location.hash==='#join'
@@ -175,7 +174,10 @@ async function findLocalLanding(){
 }
 for(const input of quickLogin.querySelectorAll('input')){
   input.readOnly=!session
-  input.disabled=!session
+  if(!session){
+    input.setAttribute('aria-describedby','login-error')
+    input.onfocus=input.onclick=()=>{loginError.textContent=offlineLogin}
+  }
 }
 
 document.addEventListener('pointerdown',event=>{
@@ -198,7 +200,7 @@ function showSession(active, admin=false, center=null, canManage=false) {
 const accountDialog=byId('account-dialog')
 const accountContent=byId('account-content')
 function openAccount(){
-  if(!session || loginOnly)return focusLandingLogin()
+  if(loginOnly)return focusLandingLogin()
   if(accountDialog.open)return
   const title=signedIn?(centerAdmin?'회원관리':'내 정보'):'회원가입'
   byId('account-heading').textContent=title

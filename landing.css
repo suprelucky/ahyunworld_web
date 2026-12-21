@@ -549,8 +549,4 @@ button:disabled{cursor:wait;opacity:.65}
 #account-content iframe{display:block;width:100%;height:min(75vh,755px);height:min(78dvh,755px);border:0}
 body:has(#account-dialog[open]){overflow:hidden}
 
-#member-status{grid-column:1/-1;text-align:center;font-size:14px;font-weight:700;color:#315e50;padding:10px}
-html:has(meta[name="session"]) #member-status,
-html:not(:has(meta[name="session"])) #quick-login > :not(#member-status){display:none}
-
 html:has(meta[name="login-only"]) #quick-login .account-links{display:none}
